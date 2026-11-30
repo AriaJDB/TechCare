@@ -14,6 +14,7 @@ import {
   type CicloMeses,
   type EstadoSemaforo,
 } from './mantenimiento';
+import { registrarFallo, mensajeDeError } from './errores';
 
 
 export interface MantenimientoRecord {
@@ -233,8 +234,9 @@ export async function getHistorialEquipo(equipo: {
         }
       }
     }
-  } catch {
+  } catch (err) {
     // Si la tabla no existe en Supabase todavía, se continúa con el almacenamiento local
+    registrarFallo('historialService.saveLocalRecords', err);
   }
 
   // 2. Cargar registros locales
@@ -371,9 +373,9 @@ export async function agregarMantenimiento(
           estado: record.estado || 'completado',
         },
       ]);
-      if (error) errorSync = error.message || 'error desconocido';
-    } catch (err: any) {
-      errorSync = err?.message || 'sin conexión';
+      if (error) errorSync = mensajeDeError(error, 'error desconocido');
+    } catch (err) {
+      errorSync = mensajeDeError(err, 'sin conexión');
     }
     record.sincronizado = errorSync === null;
     if (errorSync) {
@@ -525,8 +527,9 @@ export function guardarCicloEquipo(claveEquipo: string, ciclo: CicloMeses): void
     const map = raw ? JSON.parse(raw) : {};
     map[claveEquipo] = ciclo;
     localStorage.setItem(CICLO_EQUIPO_KEY, JSON.stringify(map));
-  } catch {
+  } catch (err) {
     // Ignorar
+    registrarFallo('historialService.guardarCicloEquipo', err);
   }
 }
 
@@ -555,8 +558,9 @@ export function limpiarOverridesSemaforo(): void {
   for (const k of Object.keys(memoryOverrides)) delete memoryOverrides[k];
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(SEMAFORO_OVERRIDE_KEY);
-  } catch {
+  } catch (err) {
     // Ignorar
+    registrarFallo('historialService.limpiarOverridesSemaforo', err);
   }
 }
 
@@ -580,8 +584,9 @@ export function establecerOverrideSemaforo(
       map[claveEquipo] = estado;
     }
     localStorage.setItem(SEMAFORO_OVERRIDE_KEY, JSON.stringify(map));
-  } catch {
+  } catch (err) {
     // Ignorar
+    registrarFallo('historialService.establecerOverrideSemaforo', err);
   }
 }
 

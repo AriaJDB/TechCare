@@ -1,4 +1,5 @@
 import { obtenerClienteSupabase as getSupabase } from './supabaseRef';
+import { registrarFallo, mensajeDeError } from '../utils/errores';
 
 export const BUCKET_EVIDENCIAS = 'evidencias-servicio';
 export const COMPRESION_UMBRAL_BYTES = 512 * 1024; // 512 KB
@@ -73,8 +74,9 @@ function safeGetItem(key: string): string | null {
     if (typeof localStorage !== 'undefined') {
       return localStorage.getItem(key);
     }
-  } catch {
+  } catch (err) {
     // Modo privado o sin permisos
+    registrarFallo('evidenciasService: Modo privado o sin permisos', err);
   }
   return memoryStore.get(key) ?? null;
 }
@@ -249,8 +251,9 @@ export async function comprimirImagen(
         img.onerror = () => reject(new Error('No se pudo decodificar la imagen'));
         img.src = dataUrlLeida;
       });
-    } catch {
+    } catch (err) {
       // Si Canvas falla, se sube la foto original (ver abajo)
+      registrarFallo('evidenciasService: Si Canvas falla, se sube la foto original (ver abajo)', err);
     }
   }
 
@@ -329,8 +332,9 @@ export async function obtenerSignedUrlSegura(path: string): Promise<string> {
         return data.signedUrl;
       }
     }
-  } catch {
+  } catch (err) {
     // Usar path como fallback
+    registrarFallo('evidenciasService: Usar path como fallback', err);
   }
   return path;
 }
@@ -368,8 +372,9 @@ export async function obtenerEvidencias(idOrden: string): Promise<EvidenciaItem[
         return mapeadas;
       }
     }
-  } catch {
+  } catch (err) {
     // Si falla Supabase, devolver caché local
+    registrarFallo('evidenciasService: Si falla Supabase, devolver caché local', err);
   }
   return locales;
 }
@@ -466,8 +471,9 @@ export async function adjuntarEvidencia(params: {
       // Revertir la subida para no dejar archivos huérfanos en Storage.
       try {
         await bucket.remove?.([filePath]);
-      } catch {
+      } catch (err) {
         // Si tampoco se puede borrar, el archivo queda sin registro pero no se pierde nada.
+        registrarFallo('evidenciasService.adjuntarEvidencia', err);
       }
       throw new Error(
         `La fotografía se subió pero no se pudo registrar en la orden (${dbError?.message || 'sin permiso'}). Intenta de nuevo.`
@@ -478,8 +484,9 @@ export async function adjuntarEvidencia(params: {
     if (existente?.url_imagen && existente.url_imagen !== filePath && !existente.url_imagen.startsWith('data:')) {
       try {
         await bucket.remove?.([existente.url_imagen]);
-      } catch {
+      } catch (err) {
         // No crítico: el registro ya apunta a la foto nueva.
+        registrarFallo('evidenciasService: No crítico: el registro ya apunta a la foto nueva.', err);
       }
     }
 
@@ -540,8 +547,8 @@ export async function eliminarEvidencia(
         else if (Array.isArray(data) && data.length === 0) {
           mensaje = 'no tienes permiso o la orden ya está cerrada';
         }
-      } catch (err: any) {
-        mensaje = err?.message || 'sin conexión';
+      } catch (err) {
+        mensaje = mensajeDeError(err, 'sin conexión');
       }
     }
     if (mensaje) {
@@ -551,8 +558,9 @@ export async function eliminarEvidencia(
     if (urlImagen && !urlImagen.startsWith('data:')) {
       try {
         await sb.storage?.from?.(BUCKET_EVIDENCIAS)?.remove?.([urlImagen]);
-      } catch {
+      } catch (err) {
         // El registro ya no existe; un archivo huérfano no afecta la trazabilidad.
+        registrarFallo('evidenciasService.eliminarEvidencia', err);
       }
     }
   }
@@ -580,8 +588,9 @@ export async function capturarFotoNativa(): Promise<File | null> {
       const blob = await res.blob();
       return new File([blob], `evidencia_${Date.now()}.jpg`, { type: 'image/jpeg' });
     }
-  } catch {
+  } catch (err) {
     // Si no está disponible Capacitor o el usuario cancela, retornar null
+    registrarFallo('evidenciasService.capturarFotoNativa', err);
   }
   return null;
 }

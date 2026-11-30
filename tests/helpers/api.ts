@@ -3,6 +3,10 @@
 const url = process.env.SUPABASE_URL ?? '';
 const anonKey = process.env.SUPABASE_ANON_KEY ?? '';
 
+/** Datos de conexión para pruebas que llaman a Auth o Storage directamente. */
+export const apiUrl = url;
+export const apiAnonKey = anonKey;
+
 export const credenciales = {
   admin: {
     email: process.env.TEST_ADMIN_EMAIL ?? '',

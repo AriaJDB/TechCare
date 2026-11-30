@@ -1,4 +1,5 @@
 import { obtenerClienteSupabase as getSupabase } from './supabaseRef';
+import { registrarFallo } from '../utils/errores';
 
 export type RolUsuario = 'tecnico' | 'administrador';
 
@@ -82,8 +83,9 @@ export async function cargarDirectorioDesdeServidor(session?: any): Promise<Perf
             especialidad: propio.especialidad,
           },
         ]);
-      } catch {
+      } catch (err) {
         // Sin conexión: se reintenta en el siguiente inicio
+        registrarFallo('perfilService: Sin conexión: se reintenta en el siguiente inicio', err);
       }
     }
   }
@@ -110,8 +112,9 @@ export async function cargarDirectorioDesdeServidor(session?: any): Promise<Perf
           });
         }
       }
-    } catch {
+    } catch (err) {
       // Sin conexión: se usa el directorio local
+      registrarFallo('perfilService: Sin conexión: se usa el directorio local', err);
     }
   }
   return obtenerDirectorioIngenieros();
@@ -141,8 +144,9 @@ export function sincronizarIngenieroEnDirectorio(perfil: PerfilIngeniero): Perfi
   if (hasLocalStorage()) {
     try {
       localStorage.setItem(ENGINEERS_ROSTER_KEY, JSON.stringify(nuevaLista));
-    } catch {
+    } catch (err) {
       // Ignorar errores de cuota
+      registrarFallo('perfilService: Ignorar errores de cuota', err);
     }
   }
   return nuevaLista;
@@ -181,8 +185,9 @@ function construirPerfilUsuario(session?: any): PerfilIngeniero {
           return saved;
         }
       }
-    } catch {
+    } catch (err) {
       // Continuar
+      registrarFallo('perfilService.construirPerfilUsuario: perfil guardado ilegible', err);
     }
   }
 
@@ -193,8 +198,9 @@ function construirPerfilUsuario(session?: any): PerfilIngeniero {
       if (activeRaw) {
         return JSON.parse(activeRaw) as PerfilIngeniero;
       }
-    } catch {
+    } catch (err) {
       // Continuar
+      registrarFallo('perfilService.construirPerfilUsuario: perfil guardado ilegible', err);
     }
   }
 
@@ -285,8 +291,9 @@ export async function actualizarPerfilUsuario(
         localStorage.setItem(`${PROFILE_STORAGE_PREFIX}${emailKey}`, JSON.stringify(perfilActualizado));
       }
       localStorage.setItem(ACTIVE_PROFILE_KEY, JSON.stringify(perfilActualizado));
-    } catch {
+    } catch (err) {
       // Ignorar errores de almacenamiento
+      registrarFallo('perfilService: Ignorar errores de almacenamiento', err);
     }
   }
 
@@ -323,8 +330,9 @@ export async function actualizarPerfilUsuario(
         ]);
       }
     }
-  } catch {
+  } catch (err) {
     // Continúa usando almacenamiento local si no hay red o la tabla no existe
+    registrarFallo('perfilService.actualizarPerfilUsuario: guardado local', err);
   }
 
   return perfilActualizado;

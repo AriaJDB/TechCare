@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import type { PuertosDetalle, EstadoPuerto } from '../../services/checklistService';
+import { mensajeDeError } from '../../utils/errores';
+import { estilosEstadoPuerto, styles } from './PuertosModal.styles';
 
 interface PuertosModalProps {
   initialData?: PuertosDetalle;
@@ -72,9 +74,9 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
         observaciones,
       });
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       // Los datos quedan respaldados en el teléfono; el modal sigue abierto para reintentar.
-      setErrorGuardado(err?.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+      setErrorGuardado(mensajeDeError(err, 'No se pudo guardar en el servidor. Intenta de nuevo.'));
     } finally {
       setGuardando(false);
     }
@@ -124,7 +126,7 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
                         onClick={() => setValorPuerto(p.id, st)}
                         style={{
                           ...styles.statusBtn,
-                          ...(currentVal === st ? styles.statusBtnSelected[st] : {}),
+                          ...(currentVal === st ? estilosEstadoPuerto[st] : {}),
                         }}
                       >
                         {st === 'ok' && '✓ OK'}
@@ -175,198 +177,6 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
       </div>
     </div>
   );
-};
-
-const styles: Record<string, any> = {
-  overlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 9999,
-    padding: '16px',
-    backdropFilter: 'blur(4px)',
-  },
-  modalCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: '16px',
-    border: '1px solid #1e293b',
-    width: '100%',
-    maxWidth: '480px',
-    maxHeight: '90vh',
-    overflowY: 'auto',
-    padding: '20px',
-    color: '#ffffff',
-    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '16px',
-    borderBottom: '1px solid #1e293b',
-    paddingBottom: '12px',
-  },
-  title: {
-    margin: 0,
-    fontSize: '16px',
-    fontWeight: 700,
-    color: '#f8fafc',
-  },
-  subtitle: {
-    margin: '2px 0 0 0',
-    fontSize: '11px',
-    color: '#38bdf8',
-  },
-  closeBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#94a3b8',
-    fontSize: '18px',
-    cursor: 'pointer',
-    padding: '4px 8px',
-  },
-  body: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  quickBar: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '8px 12px',
-    backgroundColor: '#1e293b',
-    borderRadius: '8px',
-  },
-  quickBarText: {
-    fontSize: '12px',
-    color: '#94a3b8',
-  },
-  quickActionBtn: {
-    backgroundColor: '#10b981',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '6px',
-    padding: '4px 10px',
-    fontSize: '11px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  portList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '10px',
-  },
-  portRow: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-    padding: '10px',
-    backgroundColor: '#1e293b',
-    borderRadius: '8px',
-    border: '1px solid #334155',
-  },
-  portLabelWrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  portLabel: {
-    fontSize: '13px',
-    fontWeight: 600,
-    color: '#f1f5f9',
-  },
-  selectorGroup: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
-    gap: '6px',
-  },
-  statusBtn: {
-    backgroundColor: '#0f172a',
-    color: '#94a3b8',
-    border: '1px solid #334155',
-    borderRadius: '6px',
-    padding: '6px 2px',
-    fontSize: '11px',
-    fontWeight: 500,
-    cursor: 'pointer',
-    textAlign: 'center',
-  },
-  statusBtnSelected: {
-    ok: {
-      backgroundColor: '#10b981',
-      borderColor: '#10b981',
-      color: '#ffffff',
-      fontWeight: 700,
-    },
-    falla: {
-      backgroundColor: '#f59e0b',
-      borderColor: '#f59e0b',
-      color: '#000000',
-      fontWeight: 700,
-    },
-    danado: {
-      backgroundColor: '#ef4444',
-      borderColor: '#ef4444',
-      color: '#ffffff',
-      fontWeight: 700,
-    },
-    no_aplica: {
-      backgroundColor: '#475569',
-      borderColor: '#475569',
-      color: '#ffffff',
-      fontWeight: 700,
-    },
-  },
-  label: {
-    fontSize: '12px',
-    fontWeight: 500,
-    color: '#94a3b8',
-    display: 'block',
-    marginBottom: '4px',
-  },
-  textarea: {
-    width: '100%',
-    padding: '8px 10px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: '8px',
-    color: '#ffffff',
-    fontSize: '12px',
-    boxSizing: 'border-box',
-    outline: 'none',
-  },
-  footer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    marginTop: '10px',
-  },
-  saveBtn: {
-    backgroundColor: '#2563eb',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '10px',
-    padding: '12px',
-    fontSize: '14px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  cancelBtn: {
-    backgroundColor: 'transparent',
-    color: '#94a3b8',
-    border: '1px solid #334155',
-    borderRadius: '10px',
-    padding: '10px',
-    fontSize: '13px',
-    cursor: 'pointer',
-  },
 };
 
 export default PuertosModal;

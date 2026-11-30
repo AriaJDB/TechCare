@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { supabase } from '../../supabaseClient';
 import { escaparPatronLike } from '../../utils/filtrosSupabase';
+import { styles } from './QRScannerScreen.styles';
 
 interface QRScannerScreenProps {
   onBack: () => void;
@@ -19,6 +20,7 @@ export default function QRScannerScreen({
   const [searching, setSearching] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [notFoundCode, setNotFoundCode] = useState<string | null>(null);
+  const [errorImagen, setErrorImagen] = useState<string | null>(null);
 
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,6 +162,7 @@ export default function QRScannerScreen({
 
     setSearching(true);
     setNotFoundCode(null);
+    setErrorImagen(null);
 
     try {
       let scanner = html5QrCodeRef.current;
@@ -171,7 +174,7 @@ export default function QRScannerScreen({
       handleQRScanned(decodedText);
     } catch (err) {
       console.warn('No se detectó QR en el archivo cargado:', err);
-      alert('No se pudo leer ningún código QR en la imagen seleccionada. Intenta con una imagen más nítida.');
+      setErrorImagen('No se pudo leer ningún código QR en la imagen. Intenta con una foto más nítida.');
     } finally {
       setSearching(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -192,6 +195,12 @@ export default function QRScannerScreen({
         <p style={styles.subtitle}>Apunta la cámara al código QR del equipo</p>
 
         {/* Alerta de no encontrado */}
+        {errorImagen && (
+          <div role="alert" style={styles.notFoundAlert} onClick={() => setErrorImagen(null)}>
+            <p style={{ margin: 0, fontSize: '12px' }}>{errorImagen}</p>
+          </div>
+        )}
+
         {notFoundCode && (
           <div style={styles.notFoundAlert}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -300,215 +309,3 @@ export default function QRScannerScreen({
     </div>
   );
 }
-
-const styles: { [key: string]: React.CSSProperties } = {
-  container: {
-    width: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: '6px 0 24px 0',
-  },
-  topBar: {
-    width: '100%',
-    maxWidth: '400px',
-    marginBottom: '12px',
-    display: 'flex',
-    justifyContent: 'flex-start',
-  },
-  backBtn: {
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#2563eb',
-    border: '1px solid rgba(255, 255, 255, 0.9)',
-    borderRadius: '16px',
-    padding: '8px 16px',
-    fontSize: '12.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    boxShadow: '6px 6px 14px rgba(148, 166, 212, 0.4), inset 0 2px 3px #ffffff',
-  },
-  scannerCard: {
-    width: '100%',
-    maxWidth: '400px',
-    background: 'linear-gradient(145deg, #f8faff 0%, #edf2ff 100%)',
-    borderRadius: '34px',
-    padding: '26px 22px',
-    border: '1.5px solid rgba(255, 255, 255, 0.9)',
-    boxShadow:
-      '18px 22px 42px rgba(142, 162, 210, 0.48), -10px -10px 26px rgba(255, 255, 255, 0.95), inset 0 3px 5px #ffffff',
-    color: '#172554',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    boxSizing: 'border-box',
-  },
-  title: {
-    fontSize: '22px',
-    fontWeight: 800,
-    color: '#172554',
-    margin: '0 0 4px 0',
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: '12.5px',
-    color: '#475569',
-    textAlign: 'center',
-    margin: '0 0 18px 0',
-    fontWeight: 600,
-  },
-  notFoundAlert: {
-    width: '100%',
-    background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
-    borderRadius: '18px',
-    padding: '14px',
-    color: '#be123c',
-    marginBottom: '16px',
-    boxSizing: 'border-box',
-    boxShadow: '6px 6px 14px rgba(225, 150, 165, 0.35), inset 0 2px 3px #ffffff',
-  },
-  alertActionBtn: {
-    padding: '7px 12px',
-    backgroundColor: '#e11d48',
-    border: 'none',
-    color: '#ffffff',
-    borderRadius: '10px',
-    fontSize: '11.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-  },
-  alertActionSecondaryBtn: {
-    padding: '7px 12px',
-    backgroundColor: '#ffffff',
-    border: 'none',
-    color: '#1e3a8a',
-    borderRadius: '10px',
-    fontSize: '11.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-  },
-  viewfinderWrapper: {
-    position: 'relative',
-    width: '250px',
-    height: '250px',
-    borderRadius: '28px',
-    overflow: 'hidden',
-    backgroundColor: '#e3eaf8',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: '16px',
-    boxShadow: 'inset 6px 6px 14px rgba(155, 172, 212, 0.6), inset -6px -6px 14px rgba(255, 255, 255, 0.9)',
-  },
-  frameCorners: {
-    position: 'absolute',
-    top: '22px',
-    left: '22px',
-    right: '22px',
-    bottom: '22px',
-    pointerEvents: 'none',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  corner: {
-    position: 'absolute',
-    width: '32px',
-    height: '32px',
-    borderColor: '#2563eb',
-  },
-  cornerTL: {
-    top: 0,
-    left: 0,
-    borderTop: '4px solid #2563eb',
-    borderLeft: '4px solid #2563eb',
-    borderTopLeftRadius: '14px',
-  },
-  cornerTR: {
-    top: 0,
-    right: 0,
-    borderTop: '4px solid #2563eb',
-    borderRight: '4px solid #2563eb',
-    borderTopRightRadius: '14px',
-  },
-  cornerBL: {
-    bottom: 0,
-    left: 0,
-    borderBottom: '4px solid #2563eb',
-    borderLeft: '4px solid #2563eb',
-    borderBottomLeftRadius: '14px',
-  },
-  cornerBR: {
-    bottom: 0,
-    right: 0,
-    borderBottom: '4px solid #2563eb',
-    borderRight: '4px solid #2563eb',
-    borderBottomRightRadius: '14px',
-  },
-  placeholderIcon: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scanLine: {
-    position: 'absolute',
-    top: '10%',
-    left: '5%',
-    right: '5%',
-    height: '3px',
-    background: 'linear-gradient(90deg, transparent, #2563eb, transparent)',
-    boxShadow: '0 0 8px #3b82f6',
-    animation: 'scanAnimation 2.2s ease-in-out infinite',
-  },
-  cameraErrorBox: {
-    width: '100%',
-    background: 'linear-gradient(145deg, #fef9c3 0%, #fde68a 100%)',
-    color: '#854d0e',
-    borderRadius: '16px',
-    padding: '12px',
-    marginBottom: '14px',
-    textAlign: 'center',
-    boxSizing: 'border-box',
-  },
-  fileBtn: {
-    width: '100%',
-    padding: '12px',
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    border: '1px solid rgba(255, 255, 255, 0.9)',
-    borderRadius: '18px',
-    color: '#2563eb',
-    fontSize: '12.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    marginBottom: '12px',
-    boxShadow: '6px 6px 14px rgba(148, 166, 212, 0.4), inset 0 2px 3px #ffffff',
-  },
-  manualWrap: {
-    width: '100%',
-    display: 'flex',
-    gap: '8px',
-  },
-  manualInput: {
-    flex: 1,
-    padding: '11px 14px',
-    backgroundColor: '#e3eaf8',
-    border: 'none',
-    borderRadius: '16px',
-    color: '#172554',
-    fontSize: '12.5px',
-    fontWeight: 600,
-    outline: 'none',
-    boxShadow: 'inset 3px 3px 7px rgba(160, 176, 212, 0.55)',
-  },
-  manualBtn: {
-    padding: '11px 16px',
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    border: 'none',
-    borderRadius: '16px',
-    color: '#ffffff',
-    fontSize: '12.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    boxShadow: '0 6px 12px rgba(37, 99, 235, 0.3)',
-  },
-};

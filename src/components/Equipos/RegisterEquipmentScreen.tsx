@@ -2,10 +2,12 @@ import { useState, useRef, type FormEvent } from "react";
 import "./RegisterEquipmentScreen.css";
 import { supabase } from '../../supabaseClient';
 import QRCode from "react-qr-code";
-import { descargarEtiquetaQR, imprimirEtiquetaQR } from '../../utils/qrExporter';
+import { descargarEtiquetaQR, imprimirEtiquetaQR, MENSAJE_VENTANA_BLOQUEADA } from '../../utils/qrExporter';
+import { mensajeErrorSupabase } from '../../utils/errores';
 
 export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equipoAEditar, onCancelEdit }: { session?: any, onEquipoAgregado?: () => void, equipoAEditar?: any, onCancelEdit?: () => void }) {
   const [error, setError] = useState("");
+  const [avisoImpresion, setAvisoImpresion] = useState("");
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState<{ tipo: string; serie: string; qrCode: string; procesador?: string; ram?: string; almacenamiento?: string } | null>(null);
   const qrRef = useRef<HTMLDivElement>(null);
@@ -42,9 +44,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
         .eq('id', equipoAEditar.id);
 
       if (updateError) {
-        if (updateError.code === '23505') setError("Ese número de serie ya está registrado.");
-        else if (updateError.code === '42501') setError("Error HTTP 403: Acceso denegado. No tienes permisos de administrador para actualizar.");
-        else setError(updateError.message);
+        setError(mensajeErrorSupabase(updateError, 'actualizar equipos'));
         setLoading(false);
         return;
       }
@@ -70,13 +70,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
         ]);
 
       if (dbError) {
-        if (dbError.code === '23505') {
-          setError("Error: Ese número de serie ya está registrado.");
-        } else if (dbError.code === '42501') {
-          setError("Error HTTP 403: Acceso denegado. No tienes permisos de administrador para registrar equipos.");
-        } else {
-          setError(dbError.message);
-        }
+        setError(mensajeErrorSupabase(dbError, 'registrar equipos'));
         setLoading(false);
         return;
       }
@@ -110,7 +104,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
   const handleImprimir = () => {
     if (!saved) return;
     const svg = qrRef.current?.querySelector('svg') || null;
-    imprimirEtiquetaQR({
+    const abierta = imprimirEtiquetaQR({
       tipo_dispositivo: saved.tipo,
       numero_serie: saved.serie,
       procesador: saved.procesador,
@@ -118,6 +112,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
       almacenamiento: saved.almacenamiento,
       codigo_qr: saved.qrCode
     }, svg);
+    setAvisoImpresion(abierta ? '' : MENSAJE_VENTANA_BLOQUEADA);
   };
 
   if (saved) {
@@ -131,6 +126,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
           <p className="muted">
             {saved.tipo} · Serie {saved.serie}
           </p>
+          {avisoImpresion && <p className="error-msg">{avisoImpresion}</p>}
           <p className="muted small" style={{marginBottom: '16px'}}>
             Código QR generado y listo para rotular en el equipo físico.
           </p>

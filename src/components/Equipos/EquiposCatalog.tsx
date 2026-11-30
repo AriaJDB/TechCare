@@ -5,7 +5,9 @@ import RegisterEquipmentScreen from './RegisterEquipmentScreen';
 import QRScannerScreen from './QRScannerScreen';
 import FichaTecnicaModal from './FichaTecnicaModal';
 import PerfilUsuarioModal from '../Perfil/PerfilUsuarioModal';
-import { descargarEtiquetaQR, imprimirEtiquetaQR } from '../../utils/qrExporter';
+import { descargarEtiquetaQR, imprimirEtiquetaQR, MENSAJE_VENTANA_BLOQUEADA } from '../../utils/qrExporter';
+import { mensajeErrorSupabase } from '../../utils/errores';
+import ConfirmDialog from '../Comun/ConfirmDialog';
 import {
   getHistorialEquipo,
   calcularResumenSemaforoEquipo,
@@ -26,6 +28,7 @@ import {
   revisarVencimientosYNotificar,
 } from '../../services/notificationService';
 import type { EstadoSemaforo } from '../../utils/mantenimiento';
+import { styles } from './EquiposCatalog.styles';
 
 type VistaActual = 'catalogo' | 'nuevo' | 'escanear';
 
@@ -108,6 +111,9 @@ export default function EquiposCatalog({
     obtenerPerfilUsuario(session)
   );
   const [filtroSemaforo, setFiltroSemaforo] = useState<EstadoSemaforo | 'todos'>('todos');
+  const [equipoPorEliminar, setEquipoPorEliminar] = useState<any | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+  const [avisoCatalogo, setAvisoCatalogo] = useState('');
   // Solo un administrador verificado por el servidor puede ajustar el semáforo a mano.
   const esAdmin = obtenerRolVerificado(session) === 'administrador';
 
@@ -154,20 +160,27 @@ export default function EquiposCatalog({
     setLoading(false);
   };
 
-  const handleDelete = async (id: string) => {
+  // Paso 1: pedir confirmación con el diálogo propio de la app (antes window.confirm)
+  const handleDelete = (id: string) => {
     if (!esAdmin) return;
-    if (window.confirm('¿Seguro que deseas eliminar este equipo?')) {
-      const { error } = await supabase.from('equipo').delete().eq('id', id);
-      if (error) {
-        if (error.code === '42501') {
-          alert('Error HTTP 403: Acceso denegado. No tienes permisos de administrador para eliminar.');
-        } else {
-          alert(error.message);
-        }
-      } else {
-        fetchEquipos();
-      }
+    setAvisoCatalogo('');
+    setEquipoPorEliminar(equipos.find((eq) => (eq.id || eq.id_equipo) === id) || { id });
+  };
+
+  // Paso 2: eliminar tras confirmar; el error se muestra en el catálogo (antes alert)
+  const confirmarEliminacion = async () => {
+    if (!equipoPorEliminar) return;
+    setEliminando(true);
+    const id = equipoPorEliminar.id || equipoPorEliminar.id_equipo;
+    const { error } = await supabase.from('equipo').delete().eq('id', id);
+    setEliminando(false);
+    setEquipoPorEliminar(null);
+    if (error) {
+      setAvisoCatalogo(mensajeErrorSupabase(error, 'eliminar equipos'));
+      return;
     }
+    setEquipoFicha(null);
+    fetchEquipos();
   };
 
   const handleEdit = (equipo: any) => {
@@ -193,7 +206,7 @@ export default function EquiposCatalog({
 
   const handleImprimirCardQR = (equipo: any) => {
     const cardEl = document.querySelector(`[data-card-qr="${equipo.id || equipo.id_equipo}"] svg`) as SVGSVGElement | null;
-    imprimirEtiquetaQR(
+    const abierta = imprimirEtiquetaQR(
       {
         tipo_dispositivo: equipo.tipo_dispositivo || 'laptop',
         numero_serie: equipo.numero_serie,
@@ -204,6 +217,7 @@ export default function EquiposCatalog({
       },
       cardEl
     );
+    setAvisoCatalogo(abierta ? '' : MENSAJE_VENTANA_BLOQUEADA);
   };
 
   const handleCambiarSemaforoDirecto = async (equipo: any, nuevoEstado: EstadoSemaforo) => {
@@ -432,6 +446,12 @@ export default function EquiposCatalog({
             setVista('catalogo');
           }}
         />
+      )}
+
+      {avisoCatalogo && (
+        <div role="alert" style={styles.avisoCatalogo} onClick={() => setAvisoCatalogo('')}>
+          {avisoCatalogo}
+        </div>
       )}
 
       {vista === 'catalogo' && (
@@ -717,17 +737,22 @@ export default function EquiposCatalog({
                 }
               : undefined
           }
-          onDelete={
-            esAdmin
-              ? async (id) => {
-                  await handleDelete(id);
-                  setEquipoFicha(null);
-                }
-              : undefined
-          }
+          onDelete={esAdmin ? (id) => handleDelete(id) : undefined}
           onSemaforoChange={() => calcularResumenesParaEquipos(equipos)}
           currentUserEmail={session.user.email}
           esAdmin={esAdmin}
+        />
+      )}
+
+      {equipoPorEliminar && (
+        <ConfirmDialog
+          titulo="Eliminar equipo"
+          mensaje={`Se eliminará el equipo${equipoPorEliminar.numero_serie ? ` con serie ${equipoPorEliminar.numero_serie}` : ''}. Esta acción no se puede deshacer.`}
+          textoConfirmar="Eliminar"
+          peligroso
+          procesando={eliminando}
+          onConfirmar={confirmarEliminacion}
+          onCancelar={() => setEquipoPorEliminar(null)}
         />
       )}
 
@@ -744,349 +769,3 @@ export default function EquiposCatalog({
     </div>
   );
 }
-
-const styles: { [key: string]: React.CSSProperties } = {
-  container: {
-    width: '100%',
-    maxWidth: '420px',
-    margin: '0 auto',
-    padding: '8px 6px 28px 6px',
-    boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '8px',
-    marginBottom: '16px',
-    background: 'linear-gradient(145deg, #f8faff 0%, #edf2ff 100%)',
-    padding: '16px 16px',
-    borderRadius: '28px',
-    border: '1.5px solid rgba(255, 255, 255, 0.9)',
-    boxShadow:
-      '14px 16px 32px rgba(145, 165, 210, 0.45), -8px -8px 22px rgba(255, 255, 255, 0.95), inset 0 2px 5px rgba(255, 255, 255, 1), inset 0 -4px 8px rgba(195, 209, 245, 0.5)',
-  },
-  title: {
-    color: '#172554',
-    fontSize: '20px',
-    fontWeight: 800,
-    margin: '0 0 2px 0',
-    letterSpacing: '-0.3px',
-  },
-  rolChip: {
-    display: 'inline-block',
-    padding: '1px 7px',
-    marginRight: '2px',
-    borderRadius: '999px',
-    fontSize: '10px',
-    fontWeight: 800,
-    letterSpacing: '0.02em',
-    background: '#e0f2fe',
-    color: '#075985',
-    verticalAlign: 'middle',
-  },
-  rolChipAdmin: {
-    background: '#ede9fe',
-    color: '#5b21b6',
-  },
-  subtitle: {
-    color: '#475569',
-    fontSize: '11.5px',
-    fontWeight: 700,
-    margin: 0,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  profileBtn: {
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#2563eb',
-    border: '1px solid rgba(255, 255, 255, 0.9)',
-    padding: '9px 12px',
-    borderRadius: '16px',
-    cursor: 'pointer',
-    fontWeight: 800,
-    fontSize: '12px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    boxShadow: '5px 6px 12px rgba(148, 166, 212, 0.4), inset 0 2px 3px #ffffff',
-  },
-  logoutBtn: {
-    background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
-    color: '#be123c',
-    border: '1px solid rgba(255, 255, 255, 0.7)',
-    padding: '9px 12px',
-    borderRadius: '16px',
-    cursor: 'pointer',
-    fontWeight: 800,
-    fontSize: '12px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    boxShadow:
-      '6px 8px 16px rgba(225, 150, 165, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.85), inset 0 2px 4px rgba(255, 255, 255, 0.8), inset 0 -3px 6px rgba(244, 63, 94, 0.2)',
-  },
-  navigationTabs: {
-    display: 'flex',
-    gap: '8px',
-    marginBottom: '18px',
-    background: '#e3eaf8',
-    padding: '7px',
-    borderRadius: '26px',
-    border: '1px solid rgba(255, 255, 255, 0.7)',
-    boxShadow:
-      'inset 5px 5px 10px rgba(158, 175, 214, 0.55), inset -5px -5px 10px rgba(255, 255, 255, 0.9), 8px 10px 24px rgba(145, 165, 210, 0.3)',
-  },
-  navTab: {
-    flex: 1,
-    padding: '11px 6px',
-    background: 'transparent',
-    border: 'none',
-    color: '#1e293b',
-    borderRadius: '20px',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: 700,
-    transition: 'all 0.2s ease',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '5px',
-  },
-  navTabActive: {
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: '#ffffff',
-    boxShadow:
-      '0 8px 18px rgba(37, 99, 235, 0.4), inset 0 3px 5px rgba(255, 255, 255, 0.45), inset 0 -3px 6px rgba(29, 78, 216, 0.65)',
-  },
-  catalogHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '12px',
-    padding: '0 4px',
-  },
-  sectionTitle: {
-    color: '#172554',
-    fontSize: '20px',
-    lineHeight: '1.2',
-    margin: 0,
-    fontWeight: 800,
-  },
-  quickScanBtn: {
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#2563eb',
-    border: '1px solid rgba(255, 255, 255, 0.9)',
-    padding: '11px 16px',
-    borderRadius: '20px',
-    cursor: 'pointer',
-    fontWeight: 800,
-    fontSize: '12.5px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '7px',
-    boxShadow:
-      '8px 10px 20px rgba(148, 166, 212, 0.42), -5px -5px 14px rgba(255, 255, 255, 0.95), inset 0 2px 4px #ffffff, inset 0 -3px 5px rgba(199, 210, 245, 0.45)',
-  },
-  semaforoSummaryBar: {
-    display: 'flex',
-    gap: '6px',
-    marginBottom: '16px',
-    overflowX: 'auto',
-    paddingBottom: '4px',
-  },
-  semaforoFilterChip: {
-    padding: '7px 11px',
-    borderRadius: '14px',
-    border: '1px solid rgba(255, 255, 255, 0.9)',
-    background: '#ffffff',
-    color: '#334155',
-    fontSize: '11px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    whiteSpace: 'nowrap',
-    boxShadow: '4px 4px 10px rgba(148, 166, 212, 0.35)',
-  },
-  semaforoFilterChipActive: {
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: '#ffffff',
-  },
-  miniDot: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%',
-    display: 'inline-block',
-  },
-  listContainer: {
-    flex: 1,
-  },
-  emptyState: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '36px 20px',
-    background: 'linear-gradient(145deg, #f8faff 0%, #edf2ff 100%)',
-    borderRadius: '30px',
-    border: '1.5px solid rgba(255, 255, 255, 0.85)',
-    boxShadow: '14px 16px 32px rgba(145, 165, 210, 0.4), -8px -8px 20px rgba(255, 255, 255, 0.95)',
-  },
-  grid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px',
-  },
-  card: {
-    background: 'linear-gradient(145deg, #f8faff 0%, #edf2ff 100%)',
-    border: '1.5px solid rgba(255, 255, 255, 0.9)',
-    borderRadius: '32px',
-    padding: '20px 18px',
-    color: '#1e293b',
-    boxShadow:
-      '16px 18px 36px rgba(142, 162, 210, 0.48), -10px -10px 24px rgba(255, 255, 255, 0.95), inset 0 3px 5px rgba(255, 255, 255, 1), inset 0 -4px 8px rgba(195, 209, 245, 0.45)',
-  },
-  cardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '14px',
-    gap: '8px',
-  },
-  deviceTypeWrap: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-  },
-  deviceIconBox: {
-    width: '48px',
-    height: '48px',
-    borderRadius: '16px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  deviceTypeTitle: {
-    fontWeight: 800,
-    color: '#172554',
-    fontSize: '18px',
-    textTransform: 'capitalize',
-  },
-  cardSemaforoPill: {
-    fontSize: '10.5px',
-    fontWeight: 800,
-    padding: '5px 11px',
-    borderRadius: '12px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '5px',
-    boxShadow: '3px 4px 10px rgba(148, 166, 212, 0.35), inset 0 1px 2px #ffffff',
-  },
-  specsRecessedBox: {
-    background: '#e4ebf8',
-    borderRadius: '22px',
-    padding: '14px 16px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    marginBottom: '16px',
-    boxShadow: 'inset 5px 5px 10px rgba(160, 176, 212, 0.55), inset -5px -5px 10px rgba(255, 255, 255, 0.9)',
-  },
-  specRow: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    fontSize: '12.5px',
-    lineHeight: '1.35',
-  },
-  specLabel: {
-    color: '#475569',
-    width: '56px',
-    fontWeight: 600,
-    flexShrink: 0,
-  },
-  specVal: {
-    color: '#172554',
-    fontWeight: 700,
-    flex: 1,
-  },
-  qrExpandedCard: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    background: 'linear-gradient(145deg, #ffffff 0%, #f1f5ff 100%)',
-    padding: '16px',
-    borderRadius: '22px',
-    marginBottom: '16px',
-    boxShadow: '8px 8px 18px rgba(155, 172, 212, 0.38), -4px -4px 12px rgba(255, 255, 255, 0.95), inset 0 2px 4px #ffffff',
-  },
-  qrWhiteFrame: {
-    background: '#ffffff',
-    padding: '10px',
-    borderRadius: '16px',
-    boxShadow: '0 4px 12px rgba(148, 163, 209, 0.3)',
-  },
-  cardFooterActions: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '10px',
-    alignItems: 'stretch',
-  },
-  fichaPrimaryBtn: {
-    padding: '10px 8px',
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '16px',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: 800,
-    lineHeight: '1.2',
-    textAlign: 'center',
-    boxShadow:
-      '0 8px 16px rgba(37, 99, 235, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.45), inset 0 -3px 5px rgba(29, 78, 216, 0.65)',
-  },
-  whiteClayActionBtn: {
-    padding: '10px 6px',
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#1e3a8a',
-    border: '1px solid rgba(255, 255, 255, 0.85)',
-    borderRadius: '16px',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: 700,
-    textAlign: 'center',
-    boxShadow:
-      '6px 6px 14px rgba(155, 172, 212, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.95), inset 0 2px 3px #ffffff, inset 0 -2px 4px rgba(203, 213, 235, 0.45)',
-  },
-  cardDownloadBtn: {
-    flex: 1,
-    padding: '9px 10px',
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: 'white',
-    border: 'none',
-    borderRadius: '14px',
-    fontSize: '11.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    boxShadow: '0 6px 14px rgba(37, 99, 235, 0.3), inset 0 2px 3px rgba(255,255,255,0.4)',
-  },
-  cardPrintBtn: {
-    flex: 1,
-    padding: '9px 10px',
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#2563eb',
-    border: 'none',
-    borderRadius: '14px',
-    fontSize: '11.5px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    boxShadow: '4px 4px 10px rgba(155, 172, 212, 0.4), inset 0 2px 3px #ffffff',
-  },
-};

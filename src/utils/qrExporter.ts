@@ -1,3 +1,4 @@
+import { registrarFallo } from './errores';
 export interface EquipoInfoQR {
   tipo_dispositivo: string;
   numero_serie: string;
@@ -146,8 +147,9 @@ export async function guardarEtiquetaEnGaleria(
         return 'Etiqueta guardada en la Galería de tu teléfono (Álbum TechCare).';
       }
     }
-  } catch {
+  } catch (err) {
     // Continuar al siguiente método
+    registrarFallo('qrExporter: Continuar al siguiente método', err);
   }
 
   // 2. Intentar Web Share API con archivo para compartir o guardar en fotos
@@ -362,11 +364,13 @@ export async function descargarEtiquetaQR(
 /**
  * Abre la ventana de impresión nativa con la etiqueta formateada para impresión física.
  */
-export function imprimirEtiquetaQR(equipo: EquipoInfoQR, svgElement?: SVGSVGElement | null): void {
+export const MENSAJE_VENTANA_BLOQUEADA = 'Permite las ventanas emergentes para imprimir la etiqueta.';
+
+/** Devuelve false si el navegador bloqueó la ventana de impresión. */
+export function imprimirEtiquetaQR(equipo: EquipoInfoQR, svgElement?: SVGSVGElement | null): boolean {
   const printWindow = window.open('', '_blank', 'width=650,height=500');
   if (!printWindow) {
-    alert('Permite las ventanas emergentes para imprimir la etiqueta');
-    return;
+    return false;
   }
 
   let svgHtml = '';
@@ -509,4 +513,5 @@ export function imprimirEtiquetaQR(equipo: EquipoInfoQR, svgElement?: SVGSVGElem
     </html>
   `);
   printWindow.document.close();
+  return true;
 }

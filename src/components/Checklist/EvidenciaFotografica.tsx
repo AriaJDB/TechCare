@@ -9,6 +9,8 @@ import {
   eliminarEvidencia,
   capturarFotoNativa,
 } from '../../services/evidenciasService';
+import { mensajeDeError } from '../../utils/errores';
+import { styles } from './EvidenciaFotografica.styles';
 
 interface EvidenciaFotograficaProps {
   idOrden: string;
@@ -77,8 +79,8 @@ export default function EvidenciaFotografica({
       } else {
         setSuccessMsg(`Evidencia "${ETAPAS_INFO[etapa].titulo}" adjuntada a la orden.`);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'No se pudo adjuntar la fotografía.');
+    } catch (err) {
+      setErrorMsg(mensajeDeError(err, 'No se pudo adjuntar la fotografía.'));
     } finally {
       setGuardandoEtapa(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -113,8 +115,8 @@ export default function EvidenciaFotografica({
     setSuccessMsg(null);
     try {
       await eliminarEvidencia(item.id_evidencia, idOrden, item.url_imagen, idEquipo);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'No se pudo eliminar la fotografía.');
+    } catch (err) {
+      setErrorMsg(mensajeDeError(err, 'No se pudo eliminar la fotografía.'));
       return;
     }
     const filtradas = evidencias.filter((e) => e.id_evidencia !== item.id_evidencia);
@@ -262,239 +264,3 @@ export default function EvidenciaFotografica({
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '14px',
-    marginTop: '8px',
-    marginBottom: '16px',
-  },
-  errorAlert: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    padding: '12px 14px',
-    borderRadius: '18px',
-    background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
-    color: '#be123c',
-    fontSize: '12px',
-    fontWeight: 700,
-    boxShadow: '6px 6px 14px rgba(225, 150, 165, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.8)',
-  },
-  successAlert: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    padding: '12px 14px',
-    borderRadius: '18px',
-    background: 'linear-gradient(145deg, #dcfce7 0%, #bbf7d0 100%)',
-    color: '#065f46',
-    fontSize: '12px',
-    fontWeight: 700,
-    boxShadow: '6px 6px 14px rgba(134, 209, 172, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.85)',
-  },
-  loadingBox: {
-    textAlign: 'center',
-    padding: '24px',
-    color: '#64748b',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  stagesGrid: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  stageCard: {
-    background: 'linear-gradient(145deg, #ffffff 0%, #f1f5ff 100%)',
-    borderRadius: '22px',
-    padding: '14px',
-    boxShadow:
-      '8px 8px 18px rgba(155, 172, 212, 0.35), -5px -5px 14px rgba(255, 255, 255, 0.9), inset 0 2px 3px rgba(255, 255, 255, 0.9), inset 0 -2px 5px rgba(199, 210, 254, 0.4)',
-    border: '1.5px solid rgba(255, 255, 255, 0.85)',
-  },
-  stageHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '4px',
-    flexWrap: 'wrap',
-    gap: '6px',
-  },
-  stagePill: {
-    fontSize: '10px',
-    fontWeight: 800,
-    padding: '4px 10px',
-    borderRadius: '12px',
-    boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.8), 0 2px 5px rgba(0,0,0,0.06)',
-  },
-  stageTitle: {
-    fontSize: '13px',
-    fontWeight: 800,
-    color: '#1e293b',
-  },
-  uploadedBadge: {
-    fontSize: '11px',
-    fontWeight: 700,
-    color: '#059669',
-    background: '#d1fae5',
-    padding: '3px 8px',
-    borderRadius: '10px',
-  },
-  stageDesc: {
-    margin: '0 0 10px 0',
-    fontSize: '11.5px',
-    color: '#64748b',
-  },
-  uploadSlot: {
-    background: '#e6ecf8',
-    borderRadius: '16px',
-    padding: '12px',
-    boxShadow: 'inset 3px 3px 7px rgba(163, 179, 214, 0.5), inset -3px -3px 7px rgba(255, 255, 255, 0.85)',
-  },
-  uploadButtonsRow: {
-    display: 'flex',
-    gap: '10px',
-  },
-  cameraBtn: {
-    flex: 1,
-    padding: '10px 12px',
-    borderRadius: '14px',
-    border: 'none',
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: '#ffffff',
-    fontSize: '12px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    boxShadow:
-      '0 6px 14px rgba(37, 99, 235, 0.3), inset 0 2px 3px rgba(255, 255, 255, 0.4), inset 0 -2px 4px rgba(29, 78, 216, 0.5)',
-  },
-  galleryBtn: {
-    flex: 1,
-    padding: '10px 12px',
-    borderRadius: '14px',
-    border: 'none',
-    background: 'linear-gradient(145deg, #ffffff 0%, #eef2ff 100%)',
-    color: '#2563eb',
-    fontSize: '12px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    boxShadow: '4px 4px 10px rgba(155, 172, 212, 0.4), -3px -3px 8px rgba(255, 255, 255, 0.9), inset 0 2px 3px #ffffff',
-  },
-  previewWrapper: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  previewImg: {
-    width: '100%',
-    height: '150px',
-    objectFit: 'cover',
-    borderRadius: '16px',
-    cursor: 'pointer',
-    border: '2px solid #ffffff',
-    boxShadow: '0 6px 16px rgba(148, 163, 209, 0.4)',
-  },
-  previewMetaRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '8px',
-  },
-  metaTags: {
-    display: 'flex',
-    gap: '6px',
-    flexWrap: 'wrap',
-  },
-  compressedTag: {
-    fontSize: '10px',
-    fontWeight: 700,
-    color: '#1e40af',
-    background: '#dbeafe',
-    padding: '3px 8px',
-    borderRadius: '8px',
-  },
-  previewActions: {
-    display: 'flex',
-    gap: '6px',
-  },
-  replaceBtn: {
-    padding: '5px 10px',
-    borderRadius: '10px',
-    border: 'none',
-    background: '#ffffff',
-    color: '#2563eb',
-    fontSize: '11px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    boxShadow: '3px 3px 7px rgba(155, 172, 212, 0.35)',
-  },
-  deleteBtn: {
-    padding: '5px 10px',
-    borderRadius: '10px',
-    border: 'none',
-    background: '#ffffff',
-    color: '#dc2626',
-    fontSize: '11px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    boxShadow: '3px 3px 7px rgba(155, 172, 212, 0.35)',
-  },
-  lightboxOverlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    backdropFilter: 'blur(8px)',
-    WebkitBackdropFilter: 'blur(8px)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 2000,
-    padding: '16px',
-  },
-  lightboxCard: {
-    width: '100%',
-    maxWidth: '460px',
-    background: '#ffffff',
-    borderRadius: '24px',
-    padding: '16px',
-    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  lightboxHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    color: '#1e293b',
-    fontSize: '14px',
-  },
-  lightboxImg: {
-    width: '100%',
-    maxHeight: '70vh',
-    objectFit: 'contain',
-    borderRadius: '16px',
-  },
-  closeBtn: {
-    background: '#f1f5f9',
-    border: 'none',
-    color: '#475569',
-    width: '32px',
-    height: '32px',
-    borderRadius: '50%',
-    cursor: 'pointer',
-    fontSize: '14px',
-    fontWeight: 700,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-};
-

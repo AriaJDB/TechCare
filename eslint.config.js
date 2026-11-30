@@ -19,7 +19,10 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
+      // Aviso (no error): hace visible la deuda de tipos sin bloquear el build.
+      '@typescript-eslint/no-explicit-any': 'warn',
+      // Un catch vacío oculta fallos: usar registrarFallo() de src/utils/errores.ts
+      'no-empty': ['error', { allowEmptyCatch: false }],
       'react-hooks/set-state-in-effect': 'off',
       'react-refresh/only-export-components': 'off',
     },

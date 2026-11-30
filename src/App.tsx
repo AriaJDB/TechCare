@@ -8,6 +8,8 @@ import {
   loginWithBiometric,
   purgarContrasenasLegadas,
 } from './services/biometricAuthService';
+import { mensajeDeError } from './utils/errores';
+import { styles } from './App.styles';
 
 const EyeIcon = ({ visible, size = 18, color = '#475569' }: { visible: boolean; size?: number; color?: string }) => {
   if (visible) {
@@ -108,8 +110,8 @@ export default function App() {
           setErrorMessage(res.error);
         }
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Error en el sensor biométrico.');
+    } catch (err) {
+      setErrorMessage(mensajeDeError(err, 'Error en el sensor biométrico.'));
     } finally {
       setLoading(false);
     }
@@ -161,7 +163,7 @@ export default function App() {
           } else if (error.message === 'Invalid login credentials') {
             setErrorMessage('Credenciales inválidas. Verifica tu correo y contraseña.');
           } else {
-            setErrorMessage(error.message || 'Error al iniciar sesión.');
+            setErrorMessage(mensajeDeError(error, 'Error al iniciar sesión.'));
           }
         } else if (data?.user) {
           if (autoEnrollBiometric || emailChanged) {
@@ -195,8 +197,8 @@ export default function App() {
           setIsLogin(true);
         }
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Error en la solicitud.');
+    } catch (err) {
+      setErrorMessage(mensajeDeError(err, 'Error en la solicitud.'));
     } finally {
       setLoading(false);
     }
@@ -462,294 +464,3 @@ export default function App() {
     </div>
   );
 }
-
-const styles: { [key: string]: React.CSSProperties } = {
-  phoneContainer: {
-    position: 'relative',
-    background: 'linear-gradient(145deg, #d7e2ff 0%, #e7eeff 50%, #cedbff 100%)',
-    minHeight: '100vh',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: '0px',
-    width: '100%',
-    overflowX: 'hidden',
-  },
-  blobTopLeft: {
-    position: 'fixed',
-    top: '-60px',
-    left: '-60px',
-    width: '240px',
-    height: '240px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle at 35% 35%, #eef2ff 0%, #c7d6ff 65%, #b4c6fc 100%)',
-    boxShadow: 'inset -10px -10px 25px rgba(148, 163, 218, 0.4), 15px 20px 35px rgba(148, 163, 218, 0.3)',
-    pointerEvents: 'none',
-    zIndex: 0,
-  },
-  blobTopRight: {
-    position: 'fixed',
-    top: '40px',
-    right: '-45px',
-    width: '130px',
-    height: '130px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle at 30% 30%, #d1fae5 0%, #86efac 70%, #4ade80 100%)',
-    boxShadow: 'inset -8px -8px 18px rgba(22, 163, 74, 0.25), 10px 15px 25px rgba(74, 222, 128, 0.25)',
-    pointerEvents: 'none',
-    zIndex: 0,
-  },
-  blobBottomLeft: {
-    position: 'fixed',
-    bottom: '80px',
-    left: '-45px',
-    width: '110px',
-    height: '110px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle at 35% 35%, #ffedd5 0%, #fdba74 75%, #fb923c 100%)',
-    boxShadow: 'inset -6px -6px 14px rgba(234, 88, 12, 0.2), 8px 12px 24px rgba(251, 146, 60, 0.25)',
-    pointerEvents: 'none',
-    zIndex: 0,
-  },
-  blobBottomRight: {
-    position: 'fixed',
-    bottom: '-70px',
-    right: '-50px',
-    width: '240px',
-    height: '240px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle at 35% 35%, #e9d5ff 0%, #c084fc 70%, #a855f7 100%)',
-    boxShadow: 'inset -12px -12px 24px rgba(126, 34, 206, 0.3), 10px 15px 30px rgba(168, 85, 247, 0.25)',
-    opacity: 0.75,
-    pointerEvents: 'none',
-    zIndex: 0,
-  },
-  innerScreen: {
-    position: 'relative',
-    zIndex: 1,
-    width: '100%',
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: '24px 18px',
-    boxSizing: 'border-box',
-  },
-  innerScreenCatalog: {
-    position: 'relative',
-    zIndex: 1,
-    width: '100%',
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: '12px 10px',
-    boxSizing: 'border-box',
-  },
-  card: {
-    width: '100%',
-    maxWidth: '370px',
-    background: 'linear-gradient(145deg, #f8faff 0%, #edf2ff 100%)',
-    borderRadius: '38px',
-    padding: '32px 24px 28px 24px',
-    border: '1.5px solid rgba(255, 255, 255, 0.85)',
-    boxShadow:
-      '20px 24px 48px rgba(139, 158, 207, 0.5), -12px -12px 32px rgba(255, 255, 255, 0.95), inset 0 3px 6px rgba(255, 255, 255, 1), inset 0 -5px 10px rgba(191, 206, 245, 0.5)',
-    color: '#1e293b',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-  },
-  iconContainer: {
-    width: '68px',
-    height: '68px',
-    background: 'linear-gradient(145deg, #5c8df6 0%, #2563eb 100%)',
-    borderRadius: '22px',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: '16px',
-    boxShadow:
-      '0 12px 24px rgba(37, 99, 235, 0.38), inset 0 4px 6px rgba(255, 255, 255, 0.45), inset 0 -5px 8px rgba(29, 78, 216, 0.65)',
-  },
-  title: {
-    fontSize: '28px',
-    fontWeight: 800,
-    color: '#172554',
-    margin: '0 0 6px 0',
-    letterSpacing: '-0.4px',
-  },
-  subtitle: {
-    fontSize: '13px',
-    color: '#475569',
-    textAlign: 'center',
-    marginBottom: '20px',
-    fontWeight: 500,
-    lineHeight: '1.4',
-  },
-  errorAlert: {
-    width: '100%',
-    padding: '12px 14px',
-    background: 'linear-gradient(145deg, #ffe4e6 0%, #fecdd3 100%)',
-    color: '#be123c',
-    borderRadius: '18px',
-    fontSize: '12.5px',
-    fontWeight: 700,
-    marginBottom: '16px',
-    textAlign: 'center',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    boxShadow:
-      '6px 8px 16px rgba(225, 150, 165, 0.35), -4px -4px 10px rgba(255, 255, 255, 0.8), inset 0 2px 4px rgba(255, 255, 255, 0.85), inset 0 -3px 6px rgba(244, 63, 94, 0.2)',
-  },
-  successAlert: {
-    width: '100%',
-    padding: '13px 16px',
-    background: 'linear-gradient(145deg, #dcfce7 0%, #bbf7d0 100%)',
-    color: '#065f46',
-    borderRadius: '20px',
-    fontSize: '13px',
-    fontWeight: 700,
-    marginBottom: '18px',
-    textAlign: 'center',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    boxShadow:
-      '6px 8px 18px rgba(134, 209, 172, 0.4), -4px -4px 12px rgba(255, 255, 255, 0.85), inset 0 3px 5px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(16, 185, 129, 0.25)',
-  },
-  label: {
-    fontSize: '13px',
-    color: '#1e293b',
-    display: 'block',
-    marginBottom: '8px',
-    marginLeft: '4px',
-    fontWeight: 700,
-  },
-  inputWrapper: {
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-  },
-  inputIcon: {
-    position: 'absolute',
-    left: '16px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  input: {
-    width: '100%',
-    padding: '15px 16px 15px 46px',
-    backgroundColor: '#e3eaf8',
-    border: '1px solid rgba(255, 255, 255, 0.6)',
-    borderRadius: '20px',
-    color: '#1e293b',
-    fontSize: '13.5px',
-    fontWeight: 600,
-    outline: 'none',
-    boxSizing: 'border-box',
-    boxShadow: 'inset 5px 5px 10px rgba(163, 179, 214, 0.6), inset -5px -5px 10px rgba(255, 255, 255, 0.9)',
-  },
-  eyeButton: {
-    position: 'absolute' as const,
-    right: '8px',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    width: '36px',
-    height: '36px',
-    borderRadius: '50%',
-    background: 'linear-gradient(145deg, #ffffff 0%, #eef2ff 100%)',
-    border: 'none',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: '#334155',
-    outline: 'none',
-    boxShadow:
-      '3px 3px 8px rgba(155, 172, 212, 0.45), -2px -2px 6px rgba(255, 255, 255, 0.9), inset 0 1px 2px #ffffff',
-  },
-  checkboxRow: {
-    marginBottom: '18px',
-    marginTop: '4px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    cursor: 'pointer',
-    paddingLeft: '2px',
-  },
-  clayCheckbox: {
-    width: '26px',
-    height: '26px',
-    borderRadius: '9px',
-    background: '#e3eaf8',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    boxShadow: 'inset 3px 3px 6px rgba(163, 179, 214, 0.55), inset -3px -3px 6px rgba(255, 255, 255, 0.9)',
-  },
-  clayCheckboxChecked: {
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    boxShadow:
-      '0 5px 10px rgba(37, 99, 235, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.45), inset 0 -2px 4px rgba(29, 78, 216, 0.6)',
-  },
-  checkboxLabel: {
-    fontSize: '13px',
-    color: '#334155',
-    fontWeight: 600,
-    cursor: 'pointer',
-    lineHeight: '1.35',
-  },
-  buttonPrimary: {
-    width: '100%',
-    padding: '15px',
-    background: 'linear-gradient(145deg, #4f86f7 0%, #2563eb 100%)',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '22px',
-    fontSize: '16px',
-    fontWeight: 800,
-    cursor: 'pointer',
-    marginTop: '4px',
-    boxShadow:
-      '0 12px 24px rgba(37, 99, 235, 0.4), -4px -4px 12px rgba(255, 255, 255, 0.8), inset 0 3px 6px rgba(255, 255, 255, 0.45), inset 0 -4px 8px rgba(29, 78, 216, 0.65)',
-    letterSpacing: '0.2px',
-  },
-  buttonBiometricClay: {
-    width: '88%',
-    padding: '13px 18px',
-    background: 'linear-gradient(145deg, #ffffff 0%, #edf2ff 100%)',
-    color: '#2563eb',
-    border: '1px solid rgba(255, 255, 255, 0.85)',
-    borderRadius: '20px',
-    fontSize: '13.5px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    boxShadow:
-      '8px 10px 20px rgba(155, 172, 212, 0.42), -6px -6px 14px rgba(255, 255, 255, 0.95), inset 0 2px 4px rgba(255, 255, 255, 1), inset 0 -3px 6px rgba(203, 213, 235, 0.45)',
-  },
-  footerText: {
-    fontSize: '13px',
-    color: '#475569',
-    marginTop: '20px',
-    textAlign: 'center',
-    fontWeight: 600,
-  },
-  link: {
-    color: '#1e3a8a',
-    cursor: 'pointer',
-    fontWeight: 800,
-    textDecoration: 'underline',
-  },
-};

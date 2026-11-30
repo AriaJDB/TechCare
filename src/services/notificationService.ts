@@ -1,6 +1,7 @@
 import type { EstadoSemaforo } from '../utils/mantenimiento';
 import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 import { obtenerClienteSupabase } from './supabaseRef';
+import { registrarFallo } from '../utils/errores';
 
 export interface NotificacionVencimientoPayload {
   id?: string;
@@ -37,8 +38,9 @@ export async function inicializarPermisosNotificacion(): Promise<NotificationPer
     if (typeof window !== 'undefined' && (window as any).TechCareNative?.requestNotificationPermission) {
       try {
         (window as any).TechCareNative.requestNotificationPermission();
-      } catch {
+      } catch (err) {
         // Ignorar
+        registrarFallo('notificationService.inicializarPermisosNotificacion', err);
       }
     }
 
@@ -46,8 +48,9 @@ export async function inicializarPermisosNotificacion(): Promise<NotificationPer
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       try {
         await navigator.serviceWorker.register('/sw.js');
-      } catch {
+      } catch (err) {
         // En entorno de pruebas o sin HTTPS, continuar con Notification API directa
+        registrarFallo('notificationService.inicializarPermisosNotificacion', err);
       }
     }
 
@@ -58,8 +61,9 @@ export async function inicializarPermisosNotificacion(): Promise<NotificationPer
       }
       return Notification.permission;
     }
-  } catch {
+  } catch (err) {
     // Continuar
+    registrarFallo('notificationService.inicializarPermisosNotificacion', err);
   }
   return 'unsupported';
 }
@@ -73,8 +77,9 @@ function reproducirAlertaSonoraYVibracion(): void {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([250, 120, 250, 120, 400]);
     }
-  } catch {
+  } catch (err) {
     // Ignorar si el navegador no soporta vibración
+    registrarFallo('notificationService: Ignorar si el navegador no soporta vibración', err);
   }
 
   try {
@@ -96,8 +101,9 @@ function reproducirAlertaSonoraYVibracion(): void {
         osc.stop(now + 0.45);
       }
     }
-  } catch {
+  } catch (err) {
     // Ignorar si el contexto de audio requiere interacción previa
+    registrarFallo('notificationService: Ignorar si el contexto de audio requiere interacción previa', err);
   }
 }
 
@@ -244,8 +250,9 @@ function mostrarBannerNotificacionMovil(notificacion: NotificacionVencimientoPay
         banner.remove();
       }
     }, 8500);
-  } catch {
+  } catch (err) {
     // Ignorar errores de DOM en entornos sin navegador
+    registrarFallo('notificationService: Ignorar errores de DOM en entornos sin navegador', err);
   }
 }
 
@@ -278,8 +285,9 @@ export async function dispararNotificacionVencimiento(
         enviadaSistema = true;
       }
     }
-  } catch {
+  } catch (err) {
     // Continuar con Web Notification / Service Worker
+    registrarFallo('notificationService: Continuar con Web Notification / Service Worker', err);
   }
 
   // 2. Notificación del Sistema vía Service Worker (aparece en barra de estado y pantalla de bloqueo en Android/Chrome)
@@ -318,8 +326,9 @@ export async function dispararNotificacionVencimiento(
           enviadaSistema = true;
         }
       }
-    } catch {
+    } catch (err) {
       // Fallback visual
+      registrarFallo('notificationService: Fallback visual', err);
     }
   }
 
@@ -341,8 +350,9 @@ export async function dispararNotificacionVencimiento(
       const prevList = prevRaw ? JSON.parse(prevRaw) : [];
       const updated = [registro, ...prevList].slice(0, 50);
       localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
+    } catch (err) {
       // Ignorar
+      registrarFallo('notificationService.dispararNotificacionVencimiento: puente nativo', err);
     }
   }
 
@@ -374,8 +384,9 @@ export function limpiarNotificacionesDisparadas(): void {
   if (hasLocalStorage()) {
     try {
       localStorage.removeItem(NOTIFICATIONS_STORAGE_KEY);
-    } catch {
+    } catch (err) {
       // Ignorar
+      registrarFallo('notificationService.limpiarNotificacionesDisparadas', err);
     }
   }
 }
@@ -405,8 +416,9 @@ function guardarAvisados(avisados: Set<string>): void {
   try {
     // Se conservan los últimos 200 avisos para no crecer sin límite
     localStorage.setItem(VENCIMIENTOS_AVISADOS_KEY, JSON.stringify([...avisados].slice(-200)));
-  } catch {
+  } catch (err) {
     // Ignorar
+    registrarFallo('notificationService.guardarAvisados', err);
   }
 }
 
@@ -473,8 +485,9 @@ export async function revisarVencimientosYNotificar(
           ],
           { onConflict: 'id_equipo,proxima_fecha_mtto,estado_semaforo', ignoreDuplicates: true }
         );
-      } catch {
+      } catch (err) {
         // Sin conexión: el aviso local sigue funcionando
+        registrarFallo('notificationService: Sin conexión: el aviso local sigue funcionando', err);
       }
     }
 

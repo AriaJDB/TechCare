@@ -10,6 +10,7 @@
 import { NativeBiometric, BiometryType } from '@capgo/capacitor-native-biometric';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '../supabaseClient';
+import { registrarFallo, mensajeDeError } from '../utils/errores';
 
 const BIOMETRIC_USER_PREFIX = 'techcare_bio_user_';
 const LAST_BIOMETRIC_EMAIL_KEY = 'techcare_last_biometric_email';
@@ -28,8 +29,9 @@ export function purgarContrasenasLegadas(): void {
       if (k && k.startsWith(LEGACY_PASSWORD_PREFIX)) claves.push(k);
     }
     claves.forEach((k) => localStorage.removeItem(k));
-  } catch {
+  } catch (err) {
     // Sin acceso a localStorage: nada que limpiar
+    registrarFallo('biometricAuthService: Sin acceso a localStorage: nada que limpiar', err);
   }
 }
 
@@ -82,8 +84,8 @@ export async function getBiometricDetails(): Promise<{
       return { available: avail, biometryType: 'WebAuthn' };
     }
     return { available: false };
-  } catch (err: any) {
-    return { available: false, error: err?.message };
+  } catch (err) {
+    return { available: false, error: mensajeDeError(err, 'No se pudo consultar el sensor biométrico.') };
   }
 }
 
@@ -170,11 +172,11 @@ export async function enrollBiometric(
 
       return { success: true };
     } catch (err: any) {
-      const msg = err?.message || '';
+      const msg = mensajeDeError(err, '');
       if (msg.includes('cancel') || msg.includes('Cancel') || err?.code === 16) {
         return { success: false, error: 'Vinculación de huella cancelada por el usuario.' };
       }
-      return { success: false, error: err?.message || 'No se pudo confirmar la huella digital en el dispositivo.' };
+      return { success: false, error: mensajeDeError(err, 'No se pudo confirmar la huella digital en el dispositivo.') };
     }
   }
 
@@ -282,7 +284,7 @@ export async function loginWithBiometric(requestedEmail?: string): Promise<{
         error: 'Sesión expirada. Por favor ingresa tu contraseña una vez para reactivar la huella.',
       };
     } catch (err: any) {
-      const msg = err?.message || '';
+      const msg = mensajeDeError(err, '');
       // Si el usuario presionó Cancelar en el diálogo nativo de Samsung
       if (msg.includes('cancel') || msg.includes('Cancel') || err?.code === 16) {
         return { success: false, error: 'Autenticación biométrica cancelada.' };
@@ -291,7 +293,7 @@ export async function loginWithBiometric(requestedEmail?: string): Promise<{
       if (err?.code === 10 || msg.includes('failed') || msg.includes('No coincide') || msg.includes('not recognized')) {
         return { success: false, error: 'Huella digital no reconocida por el dispositivo.' };
       }
-      return { success: false, error: err?.message || 'Error al validar la huella en el teléfono.' };
+      return { success: false, error: mensajeDeError(err, 'Error al validar la huella en el teléfono.') };
     }
   }
 
@@ -307,8 +309,8 @@ export async function loginWithBiometric(requestedEmail?: string): Promise<{
       success: false,
       error: 'Sesión expirada. Ingresa tu contraseña para reactivar.',
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Error en autenticación.' };
+  } catch (err) {
+    return { success: false, error: mensajeDeError(err, 'Error en autenticación.') };
   }
 }
 
@@ -325,8 +327,9 @@ export async function disableBiometric(email?: string): Promise<void> {
         await NativeBiometric.deleteCredentials({
           server: `techcare_${targetEmail}`,
         });
-      } catch {
+      } catch (err) {
         // Ignorar si no existía en Keystore
+        registrarFallo('biometricAuthService: Ignorar si no existía en Keystore', err);
       }
     }
 
@@ -337,7 +340,8 @@ export async function disableBiometric(email?: string): Promise<void> {
         localStorage.removeItem(LAST_BIOMETRIC_EMAIL_KEY);
       }
     }
-  } catch {
+  } catch (err) {
     // Ignorar errores al limpiar
+    registrarFallo('biometricAuthService: Ignorar errores al limpiar', err);
   }
 }

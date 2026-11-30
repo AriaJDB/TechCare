@@ -3,6 +3,8 @@ import {
   type SmartDetalle,
   evaluarSmart,
 } from '../../services/checklistService';
+import { mensajeDeError } from '../../utils/errores';
+import { styles } from './SmartModal.styles';
 
 interface SmartModalProps {
   initialData?: SmartDetalle | null;
@@ -44,9 +46,9 @@ export const SmartModal: React.FC<SmartModalProps> = ({
     try {
       await onSave(evaluacion);
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       // Los datos quedan respaldados en el teléfono; el modal sigue abierto para reintentar.
-      setErrorGuardado(err?.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+      setErrorGuardado(mensajeDeError(err, 'No se pudo guardar en el servidor. Intenta de nuevo.'));
     } finally {
       setGuardando(false);
     }
@@ -219,190 +221,6 @@ export const SmartModal: React.FC<SmartModalProps> = ({
       </div>
     </div>
   );
-};
-
-const styles: Record<string, any> = {
-  overlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 9999,
-    padding: '16px',
-    backdropFilter: 'blur(4px)',
-  },
-  modalCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: '16px',
-    border: '1px solid #1e293b',
-    width: '100%',
-    maxWidth: '480px',
-    maxHeight: '90vh',
-    overflowY: 'auto',
-    padding: '20px',
-    color: '#ffffff',
-    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '14px',
-    borderBottom: '1px solid #1e293b',
-    paddingBottom: '12px',
-  },
-  title: {
-    margin: 0,
-    fontSize: '16px',
-    fontWeight: 700,
-    color: '#f8fafc',
-  },
-  subtitle: {
-    margin: '2px 0 0 0',
-    fontSize: '11px',
-    color: '#38bdf8',
-  },
-  closeBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#94a3b8',
-    fontSize: '18px',
-    cursor: 'pointer',
-    padding: '4px 8px',
-  },
-  body: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '14px',
-  },
-  presetsBar: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-    padding: '8px 10px',
-    backgroundColor: '#1e293b',
-    borderRadius: '8px',
-  },
-  presetsLabel: {
-    fontSize: '11px',
-    color: '#94a3b8',
-    fontWeight: 500,
-  },
-  presetBtn: {
-    backgroundColor: '#0f172a',
-    color: '#38bdf8',
-    border: '1px solid #334155',
-    borderRadius: '6px',
-    padding: '4px 8px',
-    fontSize: '11px',
-    cursor: 'pointer',
-  },
-  healthCard: {
-    backgroundColor: '#1e293b',
-    borderRadius: '12px',
-    padding: '14px',
-    border: '1px solid #334155',
-  },
-  healthHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '8px',
-  },
-  healthLabel: {
-    fontSize: '13px',
-    fontWeight: 600,
-    color: '#f1f5f9',
-  },
-  healthPercent: {
-    fontSize: '20px',
-    fontWeight: 800,
-  },
-  progressBarTrack: {
-    width: '100%',
-    height: '10px',
-    backgroundColor: '#0f172a',
-    borderRadius: '5px',
-    overflow: 'hidden',
-    marginBottom: '10px',
-  },
-  progressBarFill: {
-    height: '100%',
-    transition: 'width 0.3s ease, background-color 0.3s ease',
-  },
-  slider: {
-    width: '100%',
-    cursor: 'pointer',
-    accentColor: '#38bdf8',
-  },
-  paramsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '8px',
-  },
-  paramItem: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
-  label: {
-    fontSize: '11px',
-    color: '#94a3b8',
-  },
-  input: {
-    width: '100%',
-    padding: '8px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: '8px',
-    color: '#ffffff',
-    fontSize: '13px',
-    fontWeight: 600,
-    textAlign: 'center',
-    boxSizing: 'border-box',
-    outline: 'none',
-  },
-  diagCard: {
-    padding: '12px',
-    borderRadius: '10px',
-    border: '1px solid',
-  },
-  diagText: {
-    margin: '6px 0 0 0',
-    fontSize: '12px',
-    lineHeight: '1.4',
-    color: '#f1f5f9',
-  },
-  footer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    marginTop: '6px',
-  },
-  saveBtn: {
-    backgroundColor: '#2563eb',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '10px',
-    padding: '12px',
-    fontSize: '14px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  cancelBtn: {
-    backgroundColor: 'transparent',
-    color: '#94a3b8',
-    border: '1px solid #334155',
-    borderRadius: '10px',
-    padding: '10px',
-    fontSize: '13px',
-    cursor: 'pointer',
-  },
 };
 
 export default SmartModal;

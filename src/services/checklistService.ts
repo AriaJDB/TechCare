@@ -2,6 +2,7 @@ import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 import { supabase } from '../supabaseClient';
 import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../utils/mantenimiento';
 import { ordenServicioBus } from './ordenServicioObserver';
+import { registrarFallo, mensajeDeError } from '../utils/errores';
 
 export type TareaChecklist =
   | 'limpieza'
@@ -310,8 +311,9 @@ export function guardarBorradorLocal(idOrden: string, items: ChecklistItem[]): v
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(`${DRAFT_PREFIX}${idOrden}`, JSON.stringify(items));
     }
-  } catch {
+  } catch (err) {
     // Si localStorage no está disponible, continuar sin bloquear
+    registrarFallo('checklistService: Si localStorage no está disponible, continuar sin bloquear', err);
   }
 }
 
@@ -332,8 +334,9 @@ export function guardarTelemetriaLocal(idOrden: string, tipo: string, data: unkn
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(`${TELEMETRY_PREFIX}${tipo}_${idOrden}`, JSON.stringify(data));
     }
-  } catch {
+  } catch (err) {
     // Ignore
+    registrarFallo('checklistService.guardarTelemetriaLocal', err);
   }
 }
 
@@ -519,8 +522,8 @@ async function sincronizarDetalleOrden(idOrden: string, cambios: Record<string, 
       // RLS filtró la fila: el usuario no es dueño de la orden o ya está cerrada.
       mensaje = 'no tienes permiso para modificar esta orden o ya está cerrada';
     }
-  } catch (err: any) {
-    mensaje = err?.message || 'sin conexión';
+  } catch (err) {
+    mensaje = mensajeDeError(err, 'sin conexión');
   }
   if (mensaje) {
     throw new Error(
@@ -641,7 +644,7 @@ export async function cerrarOrdenServicio(
 
   if (error || !data) {
     // Si la base de datos lanza trigger P0001 o hay problema de red
-    throw new Error(error?.message || 'Error al cerrar la orden de servicio.');
+    throw new Error(mensajeDeError(error, 'Error al cerrar la orden de servicio.'));
   }
 
   const ordenCerrada = data as OrdenServicio;
@@ -662,8 +665,9 @@ export async function cerrarOrdenServicio(
       causaRaiz: causaRaiz || '',
       tecnicoResponsable: tecnicoResponsable || TECNICO_NO_REGISTRADO,
     });
-  } catch {
+  } catch (err) {
     // No bloquear el cierre si un observador secundario falla
+    registrarFallo('checklistService: No bloquear el cierre si un observador secundario falla', err);
   }
 
   return ordenCerrada;
