@@ -1,4 +1,5 @@
  
+import { registrarClienteSupabase } from '../../src/services/supabaseRef';
 import {
   ETAPAS_CATALOGO,
   validarArchivoFoto,
@@ -63,7 +64,7 @@ const mockSupabase = {
   },
 };
 
-(globalThis as any).__techcare_supabase = mockSupabase;
+registrarClienteSupabase(mockSupabase);
 
 // Mock de Supabase para pruebas unitarias aisladas
 jest.mock('../../src/supabaseClient', () => ({

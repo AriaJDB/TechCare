@@ -1,4 +1,4 @@
-package com.example.app;
+package com.techcare.app;
 
 import android.Manifest;
 import android.app.Notification;

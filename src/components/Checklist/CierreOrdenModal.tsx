@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { ChecklistItem, OrdenServicio } from '../../services/checklistService';
 import { TAREAS_INFO } from '../../services/checklistService';
-import { calcularProximaFecha, type CicloMeses } from '../../utils/mantenimiento';
+import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../../utils/mantenimiento';
 import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../services/perfilService';
 import { ordenServicioBus } from '../../services/ordenServicioObserver';
 
@@ -58,7 +58,7 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const pendientes = items.filter((it) => it.obligatorio && !it.completado);
-  const proximaCalculada = calcularProximaFecha(new Date(), ciclo).toISOString().substring(0, 10);
+  const proximaCalculada = calcularProximaFecha(fechaCalendarioLocal(), ciclo).toISOString().substring(0, 10);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +87,7 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
           numeroSerie: equipo.numero_serie,
           tipoDispositivo: equipo.tipo_dispositivo,
           codigoQr: equipo.codigo_qr,
-          fechaCierre: new Date(),
+          fechaCierre: fechaCalendarioLocal(),
           cicloMeses: ciclo,
           tipoIntervencion,
           subsistemaAtendido: subsistema,

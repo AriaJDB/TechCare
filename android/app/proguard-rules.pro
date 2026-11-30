@@ -12,6 +12,13 @@
 #   public *;
 #}
 
+# TechCare: el puente nativo (window.TechCareNative) se invoca desde JavaScript por
+# reflexión; sin estas reglas R8 renombra o elimina sus métodos al minificar.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.techcare.app.MainActivity$TechCareNativeBridge { *; }
+
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable

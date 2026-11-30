@@ -10,7 +10,7 @@ import {
   type MantenimientoRecord,
 } from '../../utils/historialService';
 import { descargarEtiquetaQR } from '../../utils/qrExporter';
-import { calcularProximaFecha, type CicloMeses, type EstadoSemaforo } from '../../utils/mantenimiento';
+import { calcularProximaFecha, fechaLocalISO, type CicloMeses, type EstadoSemaforo } from '../../utils/mantenimiento';
 import { iniciarOrden } from '../../services/checklistService';
 import { ETAPAS_INFO, type EvidenciaItem } from '../../services/evidenciasService';
 import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../services/perfilService';
@@ -59,7 +59,7 @@ export default function FichaTecnicaModal({
   const [showAddForm, setShowAddForm] = useState(false);
 
   // Formulario nuevo mantenimiento (HU7 / HU8 / HU9)
-  const [fecha, setFecha] = useState(new Date().toISOString().substring(0, 10));
+  const [fecha, setFecha] = useState(fechaLocalISO());
   const [subsistema, setSubsistema] = useState('Refrigeración / Térmico');
   const [diagnostico, setDiagnostico] = useState('');
   const [causaRaiz, setCausaRaiz] = useState('');

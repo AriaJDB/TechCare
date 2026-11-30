@@ -1,3 +1,4 @@
+import { obtenerClienteSupabase as getSupabase } from '../services/supabaseRef';
 import {
   obtenerBorradorEvidencias,
   obtenerEvidenciasPorEquipoLocal,
@@ -5,14 +6,15 @@ import {
   type EvidenciaItem,
 } from '../services/evidenciasService';
 import { valorFiltroPostgrest } from './filtrosSupabase';
-import { calcularProximaFecha, calcularSemaforo, type CicloMeses, type EstadoSemaforo } from './mantenimiento';
+import {
+  calcularProximaFecha,
+  calcularSemaforo,
+  fechaCalendarioLocal,
+  fechaLocalISO,
+  type CicloMeses,
+  type EstadoSemaforo,
+} from './mantenimiento';
 
-function getSupabase() {
-  if (typeof window !== 'undefined' && (window as any).__techcare_supabase) {
-    return (window as any).__techcare_supabase;
-  }
-  return null;
-}
 
 export interface MantenimientoRecord {
   id: string;
@@ -183,7 +185,7 @@ export async function getHistorialEquipo(equipo: {
           id_equipo: item.id_equipo,
           codigo_qr: item.codigo_qr,
           numero_serie: item.numero_serie,
-          fecha: item.fecha ? item.fecha.substring(0, 10) : new Date().toISOString().substring(0, 10),
+          fecha: item.fecha ? item.fecha.substring(0, 10) : fechaLocalISO(),
           subsistema: item.subsistema || item.sistema || 'General',
           diagnostico: item.diagnostico || item.descripcion || item.observaciones || 'Mantenimiento registrado',
           causa_raiz: item.causa_raiz || '',
@@ -215,7 +217,7 @@ export async function getHistorialEquipo(equipo: {
                 id_equipo: idEquipo,
                 codigo_qr: equipo.codigo_qr,
                 numero_serie: equipo.numero_serie,
-                fecha: (ord.fecha_cierre || ord.fecha_inicio || new Date().toISOString()).substring(0, 10),
+                fecha: fechaLocalISO(new Date(ord.fecha_cierre || ord.fecha_inicio || Date.now())),
                 subsistema: ord.subsistema_atendido || 'Mantenimiento Integral (Checklist)',
                 diagnostico: ord.diagnostico || 'Orden de servicio documentada con bitácora fotográfica.',
                 causa_raiz: ord.causa_raiz || '',
@@ -273,7 +275,7 @@ export async function getHistorialEquipo(equipo: {
             id_equipo: idEquipo,
             codigo_qr: equipo.codigo_qr,
             numero_serie: equipo.numero_serie,
-            fecha: (evs[0]?.fecha_carga || new Date().toISOString()).substring(0, 10),
+            fecha: fechaLocalISO(new Date(evs[0]?.fecha_carga || Date.now())),
             subsistema: 'Servicio Técnico con Bitácora Fotográfica',
             diagnostico: `Orden de servicio respaldada con ${evs.length} fotografía(s) de evidencia (${evs.map((e) => e.etapa).join(', ')}).`,
             tecnico: TECNICO_NO_REGISTRADO,
@@ -332,10 +334,10 @@ export async function agregarMantenimiento(
   let proximaStr = nuevo.proxima_fecha_mtto;
   if (!proximaStr) {
     try {
-      const fechaBase = new Date((nuevo.fecha || new Date().toISOString().substring(0, 10)) + 'T12:00:00Z');
+      const fechaBase = new Date((nuevo.fecha || fechaLocalISO()) + 'T12:00:00Z');
       proximaStr = calcularProximaFecha(fechaBase, ciclo).toISOString().substring(0, 10);
     } catch {
-      proximaStr = calcularProximaFecha(new Date(), ciclo).toISOString().substring(0, 10);
+      proximaStr = calcularProximaFecha(fechaCalendarioLocal(), ciclo).toISOString().substring(0, 10);
     }
   }
 
@@ -589,7 +591,7 @@ export function establecerOverrideSemaforo(
 export function calcularResumenSemaforoEquipo(
   equipo: { id?: string; id_equipo?: string; numero_serie?: string; codigo_qr?: string },
   historial: MantenimientoRecord[],
-  hoy: Date = new Date()
+  hoy: Date = fechaCalendarioLocal()
 ): ResumenSemaforoEquipo {
   const clave = equipo.id || equipo.id_equipo || equipo.numero_serie || equipo.codigo_qr || 'default';
   const ordenados = [...(historial || [])].sort(

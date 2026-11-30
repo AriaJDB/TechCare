@@ -1,9 +1,4 @@
-function getSupabase() {
-  if (typeof window !== 'undefined' && (window as any).__techcare_supabase) {
-    return (window as any).__techcare_supabase;
-  }
-  return null;
-}
+import { obtenerClienteSupabase as getSupabase } from './supabaseRef';
 
 export type RolUsuario = 'tecnico' | 'administrador';
 

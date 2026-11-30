@@ -6,6 +6,20 @@ export type CicloMeses = 3 | 6 | 12;
 export type EstadoSemaforo = 'verde' | 'amarillo' | 'rojo';
 
 export const DIAS_ALERTA_AMARILLO = 15;
+
+/**
+ * Fecha de calendario LOCAL del dispositivo, representada a medianoche UTC (igual que el
+ * resto de fechas sin hora de la app). Evita que un servicio cerrado de noche en México
+ * (UTC-6) quede registrado con la fecha del día siguiente.
+ */
+export function fechaCalendarioLocal(d: Date = new Date()): Date {
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
+/** 'YYYY-MM-DD' de la fecha local del dispositivo (o del instante indicado). */
+export function fechaLocalISO(d: Date = new Date()): string {
+  return fechaCalendarioLocal(d).toISOString().substring(0, 10);
+}
 const MS_POR_DIA = 86_400_000;
 
 /** Suma `cicloMeses` a la fecha de cierre sin desbordar el fin de mes. */
@@ -26,7 +40,7 @@ export function calcularProximaFecha(
 /** Verde > 15 días · Amarillo ≤ 15 días · Rojo si la fecha ya venció. */
 export function calcularSemaforo(
   proximaFecha: Date,
-  hoy: Date = new Date(),
+  hoy: Date = fechaCalendarioLocal(),
 ): EstadoSemaforo {
   const objetivo = Date.UTC(
     proximaFecha.getUTCFullYear(),

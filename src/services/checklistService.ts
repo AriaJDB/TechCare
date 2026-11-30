@@ -1,6 +1,6 @@
 import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 import { supabase } from '../supabaseClient';
-import { calcularProximaFecha, type CicloMeses } from '../utils/mantenimiento';
+import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../utils/mantenimiento';
 import { ordenServicioBus } from './ordenServicioObserver';
 
 export type TareaChecklist =
@@ -404,6 +404,22 @@ export async function iniciarOrden(
     .single();
 
   if (errorCreacion || !nuevaOrden) {
+    // Otro técnico abrió una orden para este equipo al mismo tiempo: la base de datos
+    // solo permite una orden abierta por equipo (código 23505), así que se reutiliza esa.
+    if ((errorCreacion as any)?.code === '23505') {
+      const { data: abierta } = await supabase
+        .from('orden_servicio')
+        .select('*')
+        .eq('id_equipo', idEquipo)
+        .eq('cerrada', false)
+        .order('fecha_inicio', { ascending: false })
+        .limit(1);
+      if (abierta && abierta.length > 0) {
+        const ordenExistente = abierta[0] as OrdenServicio;
+        await asegurarItemsCompletos(ordenExistente.id_orden);
+        return ordenExistente;
+      }
+    }
     throw new Error('No se pudo crear la orden de servicio. Intente nuevamente.');
   }
 
@@ -598,7 +614,9 @@ export async function cerrarOrdenServicio(
 
   // 2. Calcular próxima fecha de mantenimiento (HU7)
   const ahora = new Date();
-  const proximaFecha = calcularProximaFecha(ahora, cicloMeses);
+  // Se usa la fecha local del dispositivo; el trigger del servidor usa la misma zona horaria.
+  const fechaCierreLocal = fechaCalendarioLocal(ahora);
+  const proximaFecha = calcularProximaFecha(fechaCierreLocal, cicloMeses);
   const proximaFechaStr = proximaFecha.toISOString().substring(0, 10);
 
   // 3. Actualizar la orden en Supabase
@@ -636,7 +654,7 @@ export async function cerrarOrdenServicio(
       numeroSerie,
       tipoDispositivo,
       codigoQr,
-      fechaCierre: ahora,
+      fechaCierre: fechaCierreLocal,
       cicloMeses,
       tipoIntervencion: tipoIntervencion || 'preventiva',
       subsistemaAtendido: subsistemaAtendido || 'General',

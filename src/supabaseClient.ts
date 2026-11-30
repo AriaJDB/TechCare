@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { registrarClienteSupabase } from './services/supabaseRef'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -9,6 +10,5 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-if (typeof window !== 'undefined') {
-  (window as any).__techcare_supabase = supabase;
-}
+// Se comparte con los servicios a través de un módulo, no de `window`.
+registrarClienteSupabase(supabase);

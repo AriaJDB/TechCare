@@ -1,12 +1,4 @@
- 
-function getSupabase() {
-  const g = globalThis as any;
-  if (g.__techcare_supabase) return g.__techcare_supabase;
-  if (typeof window !== 'undefined' && (window as any).__techcare_supabase) {
-    return (window as any).__techcare_supabase;
-  }
-  return null;
-}
+import { obtenerClienteSupabase as getSupabase } from './supabaseRef';
 
 export const BUCKET_EVIDENCIAS = 'evidencias-servicio';
 export const COMPRESION_UMBRAL_BYTES = 512 * 1024; // 512 KB
@@ -74,6 +66,9 @@ const STORAGE_PREFIX_EQUIPO = 'techcare_evidencias_equipo_';
 const memoryStore = new Map<string, string>();
 
 function safeGetItem(key: string): string | null {
+  // La copia en memoria de esta sesión conserva las vistas previas completas.
+  const enMemoria = memoryStore.get(key);
+  if (enMemoria !== undefined) return enMemoria;
   try {
     if (typeof localStorage !== 'undefined') {
       return localStorage.getItem(key);
@@ -84,14 +79,27 @@ function safeGetItem(key: string): string | null {
   return memoryStore.get(key) ?? null;
 }
 
-function safeSetItem(key: string, value: string): void {
-  memoryStore.set(key, value);
+/**
+ * Las fotos en Base64 (data:) pesan cientos de KB y localStorage solo admite unos 5 MB:
+ * con pocas fotos se llenaba y las escrituras fallaban en silencio. En el almacenamiento
+ * persistente solo se guardan las rutas; la imagen se recupera con una URL firmada.
+ */
+function sinImagenesEmbebidas(items: EvidenciaItem[]): EvidenciaItem[] {
+  return items.map((it) => ({
+    ...it,
+    signed_url: it.signed_url?.startsWith('data:') ? undefined : it.signed_url,
+    url_imagen: it.url_imagen?.startsWith('data:') ? '' : it.url_imagen,
+  }));
+}
+
+function guardarListaEvidencias(key: string, items: EvidenciaItem[]): void {
+  memoryStore.set(key, JSON.stringify(items));
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(key, value);
+      localStorage.setItem(key, JSON.stringify(sinImagenesEmbebidas(items)));
     }
-  } catch {
-    // Silencioso
+  } catch (err) {
+    console.warn('[TechCare] No se pudo guardar el borrador de evidencias en el teléfono:', err);
   }
 }
 
@@ -287,10 +295,10 @@ export function guardarBorradorEvidencias(
   evidencias: EvidenciaItem[],
   idEquipo?: string
 ): void {
-  safeSetItem(`${STORAGE_PREFIX_ORDEN}${idOrden}`, JSON.stringify(evidencias));
+  guardarListaEvidencias(`${STORAGE_PREFIX_ORDEN}${idOrden}`, evidencias);
   if (idEquipo) {
     const previas = obtenerEvidenciasPorEquipoLocal(idEquipo).filter((e) => e.id_orden !== idOrden);
-    safeSetItem(`${STORAGE_PREFIX_EQUIPO}${idEquipo}`, JSON.stringify([...evidencias, ...previas]));
+    guardarListaEvidencias(`${STORAGE_PREFIX_EQUIPO}${idEquipo}`, [...evidencias, ...previas]);
   }
   syncGlobalCache(idOrden, evidencias, idEquipo);
 }

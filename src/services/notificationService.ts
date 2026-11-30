@@ -1,5 +1,6 @@
 import type { EstadoSemaforo } from '../utils/mantenimiento';
 import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
+import { obtenerClienteSupabase } from './supabaseRef';
 
 export interface NotificacionVencimientoPayload {
   id?: string;
@@ -387,14 +388,6 @@ export function limpiarNotificacionesDisparadas(): void {
 const VENCIMIENTOS_AVISADOS_KEY = 'techcare_vencimientos_avisados';
 const memoryAvisados = new Set<string>();
 
-function getSupabaseGlobal(): any {
-  const g = globalThis as any;
-  if (g.__techcare_supabase) return g.__techcare_supabase;
-  if (typeof window !== 'undefined' && (window as any).__techcare_supabase) {
-    return (window as any).__techcare_supabase;
-  }
-  return null;
-}
 
 function leerAvisados(): Set<string> {
   if (!hasLocalStorage()) return memoryAvisados;
@@ -450,7 +443,7 @@ export async function revisarVencimientosYNotificar(
 ): Promise<NotificacionVencimientoPayload[]> {
   const avisados = leerAvisados();
   const mostradas: NotificacionVencimientoPayload[] = [];
-  const sb = getSupabaseGlobal();
+  const sb = obtenerClienteSupabase();
 
   for (const eq of equipos) {
     if (eq.estadoSemaforo !== 'rojo' || eq.esManual) continue;

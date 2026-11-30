@@ -11,6 +11,9 @@ build/
 .env
 .env.local
 .env.test
+android/keystore.properties
+*.jks
+*.keystore
 
 # Artefactos de compilación nativa (Capacitor / Android / iOS)
 android/.gradle/
