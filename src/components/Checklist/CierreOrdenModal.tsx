@@ -20,6 +20,10 @@ interface CierreOrdenModalProps {
   }) => Promise<OrdenServicio>;
   onClose: () => void;
   onSuccess: () => void;
+  /** Administrador verificado: puede cerrar la orden a nombre de otro ingeniero. */
+  esAdmin?: boolean;
+  /** Firma del usuario con sesión; un técnico siempre cierra a su propio nombre. */
+  tecnicoActual?: string;
 }
 
 const CAUSAS_RAIZ_SUGERIDAS = [
@@ -38,6 +42,8 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
   onCerrarOrden,
   onClose,
   onSuccess,
+  esAdmin = false,
+  tecnicoActual,
 }) => {
   const perfilActual = obtenerPerfilUsuario();
   const directorioIngenieros = obtenerDirectorioIngenieros();
@@ -45,7 +51,7 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
   const [ciclo, setCiclo] = useState<CicloMeses>(6);
   const [tipoIntervencion, setTipoIntervencion] = useState<'preventiva' | 'correctiva'>('preventiva');
   const [subsistema, setSubsistema] = useState('Refrigeración / Térmico');
-  const [tecnico, setTecnico] = useState(perfilActual.nombreMostrar || '');
+  const [tecnico, setTecnico] = useState(tecnicoActual || perfilActual.nombreMostrar || '');
   const [diagnostico, setDiagnostico] = useState('Mantenimiento integral preventivo realizado con éxito.');
   const [causaRaiz, setCausaRaiz] = useState('Degradación natural de compuesto térmico por ciclo operativo');
   const [guardando, setGuardando] = useState(false);
@@ -198,17 +204,25 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
             <div style={styles.row}>
               <div style={{ flex: 1 }}>
                 <label style={styles.label}>Ingeniero Responsable:</label>
-                <select
-                  value={tecnico}
-                  onChange={(e) => setTecnico(e.target.value)}
-                  style={styles.select}
-                >
-                  {directorioIngenieros.map((ing) => (
-                    <option key={ing.id} value={ing.nombreMostrar}>
-                      {ing.nombreMostrar}
-                    </option>
-                  ))}
-                </select>
+                {esAdmin ? (
+                  <select
+                    value={tecnico}
+                    onChange={(e) => setTecnico(e.target.value)}
+                    style={styles.select}
+                  >
+                    {!directorioIngenieros.some((ing) => ing.nombreMostrar === tecnico) && tecnico && (
+                      <option value={tecnico}>{tecnico}</option>
+                    )}
+                    {directorioIngenieros.map((ing) => (
+                      <option key={ing.id} value={ing.nombreMostrar}>
+                        {ing.nombreMostrar}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  // Un técnico cierra la orden a su propio nombre
+                  <input type="text" value={tecnico} readOnly style={{ ...styles.select, opacity: 0.85 }} />
+                )}
               </div>
 
               <div style={{ flex: 1 }}>

@@ -21,6 +21,8 @@ interface ChecklistScreenProps {
   };
   onBack: () => void;
   onOrdenCerrada?: () => void;
+  esAdmin?: boolean;
+  tecnicoActual?: string;
 }
 
 export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
@@ -28,6 +30,8 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
   equipo,
   onBack,
   onOrdenCerrada,
+  esAdmin = false,
+  tecnicoActual,
 }) => {
   const {
     items,
@@ -371,6 +375,8 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
           onCerrarOrden={cerrarOrden}
           onClose={() => setActiveModal(null)}
           onSuccess={handleCierreExitoso}
+          esAdmin={esAdmin}
+          tecnicoActual={tecnicoActual}
         />
       )}
     </div>

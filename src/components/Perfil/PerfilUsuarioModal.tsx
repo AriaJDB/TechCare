@@ -21,8 +21,9 @@ export default function PerfilUsuarioModal({
   onPerfilActualizado,
 }: PerfilUsuarioModalProps) {
   const inicial = obtenerPerfilUsuario(session);
-  // Solo un administrador verificado por el servidor puede cambiar roles.
-  const puedeCambiarRol = obtenerRolVerificado(session) === 'administrador';
+  // Solo un administrador verificado por el servidor puede cambiar roles y gestionar la plantilla.
+  const esAdmin = obtenerRolVerificado(session) === 'administrador';
+  const puedeCambiarRol = esAdmin;
 
   const [nombreMostrar, setNombreMostrar] = useState(inicial.nombreMostrar);
   const [nombre, setNombre] = useState(inicial.nombre);
@@ -215,9 +216,13 @@ export default function PerfilUsuarioModal({
 
           {/* Plantilla de Ingenieros para Asignación */}
           <div style={styles.sectionCard}>
-            <h3 style={styles.cardHeading}>Plantilla de Ingenieros para Asignación</h3>
+            <h3 style={styles.cardHeading}>
+              {esAdmin ? 'Plantilla de Ingenieros para Asignación' : 'Equipo de Ingenieros'}
+            </h3>
             <p style={styles.cardSub}>
-              Toca un ingeniero para usar su firma rápidamente o registra un nuevo integrante en la plantilla.
+              {esAdmin
+                ? 'Toca un ingeniero para usar su firma rápidamente o registra un nuevo integrante en la plantilla.'
+                : 'Ingenieros registrados en TechCare. La plantilla la administra un administrador de TI.'}
             </p>
 
             <div style={styles.rosterList}>
@@ -227,6 +232,8 @@ export default function PerfilUsuarioModal({
                   <div
                     key={ing.id}
                     onClick={() => {
+                      // Un técnico no puede adoptar la firma de otro ingeniero
+                      if (!esAdmin) return;
                       setNombreMostrar(ing.nombreMostrar);
                       setNombre(ing.nombre);
                       setApellidos(ing.apellidos);
@@ -236,6 +243,7 @@ export default function PerfilUsuarioModal({
                     style={{
                       ...styles.rosterItem,
                       ...(esActivo ? styles.rosterItemActive : {}),
+                      ...(esAdmin ? {} : { cursor: 'default' }),
                     }}
                   >
                     <div>
@@ -244,14 +252,17 @@ export default function PerfilUsuarioModal({
                       </strong>
                       <span style={{ fontSize: '11px', color: '#475569' }}>{ing.especialidad}</span>
                     </div>
-                    <span style={esActivo ? styles.activeTag : styles.selectTag}>
-                      {esActivo ? 'Seleccionado' : 'Usar'}
-                    </span>
+                    {esActivo ? (
+                      <span style={styles.activeTag}>{esAdmin ? 'Seleccionado' : 'Tú'}</span>
+                    ) : (
+                      esAdmin && <span style={styles.selectTag}>Usar</span>
+                    )}
                   </div>
                 );
               })}
             </div>
 
+            {esAdmin && (
             <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
               <input
                 type="text"
@@ -268,6 +279,7 @@ export default function PerfilUsuarioModal({
                 + Agregar
               </button>
             </div>
+            )}
           </div>
         </div>
       </div>

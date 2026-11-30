@@ -155,6 +155,7 @@ export default function EquiposCatalog({
   };
 
   const handleDelete = async (id: string) => {
+    if (!esAdmin) return;
     if (window.confirm('¿Seguro que deseas eliminar este equipo?')) {
       const { error } = await supabase.from('equipo').delete().eq('id', id);
       if (error) {
@@ -170,6 +171,7 @@ export default function EquiposCatalog({
   };
 
   const handleEdit = (equipo: any) => {
+    if (!esAdmin) return;
     setEquipoAEditar(equipo);
     setVista('nuevo');
   };
@@ -275,6 +277,14 @@ export default function EquiposCatalog({
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 style={styles.title}>Panel TechCare</h2>
             <p style={styles.subtitle}>
+              <span
+                style={{
+                  ...styles.rolChip,
+                  ...(esAdmin ? styles.rolChipAdmin : {}),
+                }}
+              >
+                {esAdmin ? 'Administrador' : 'Técnico'}
+              </span>{' '}
               {perfilUsuario.nombreMostrar} · <span style={{ opacity: 0.8 }}>{session.user.email}</span>
             </p>
           </div>
@@ -363,36 +373,39 @@ export default function EquiposCatalog({
           <span>Escanear QR</span>
         </button>
 
-        <button
-          onClick={() => {
-            if (vista === 'nuevo') {
-              setVista('catalogo');
-              setEquipoAEditar(null);
-            } else {
-              setEquipoAEditar(null);
-              setVista('nuevo');
-            }
-          }}
-          style={{
-            ...styles.navTab,
-            ...(vista === 'nuevo' ? styles.navTabActive : {}),
-          }}
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={vista === 'nuevo' ? '#ffffff' : '#334155'}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* Dar de alta equipos es exclusivo de administradores */}
+        {esAdmin && (
+          <button
+            onClick={() => {
+              if (vista === 'nuevo') {
+                setVista('catalogo');
+                setEquipoAEditar(null);
+              } else {
+                setEquipoAEditar(null);
+                setVista('nuevo');
+              }
+            }}
+            style={{
+              ...styles.navTab,
+              ...(vista === 'nuevo' ? styles.navTabActive : {}),
+            }}
           >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>{vista === 'nuevo' ? 'Cancelar Alta' : 'Nuevo Equipo'}</span>
-        </button>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={vista === 'nuevo' ? '#ffffff' : '#334155'}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>{vista === 'nuevo' ? 'Cancelar Alta' : 'Nuevo Equipo'}</span>
+          </button>
+        )}
       </div>
 
       {vista === 'escanear' && (
@@ -405,7 +418,7 @@ export default function EquiposCatalog({
         />
       )}
 
-      {vista === 'nuevo' && (
+      {vista === 'nuevo' && esAdmin && (
         <RegisterEquipmentScreen
           session={session}
           onEquipoAgregado={() => {
@@ -504,15 +517,19 @@ export default function EquiposCatalog({
               </p>
               <p style={{ color: '#64748b', fontSize: '12.5px', textAlign: 'center', maxWidth: '300px', marginTop: '4px' }}>
                 {equipos.length === 0
-                  ? 'Da de alta un equipo con "Nuevo Equipo" para generar su código QR o prueba el escáner.'
+                  ? esAdmin
+                    ? 'Da de alta un equipo con "Nuevo Equipo" para generar su código QR o prueba el escáner.'
+                    : 'Un administrador de TI debe dar de alta los equipos. Mientras tanto puedes probar el escáner.'
                   : 'Selecciona "Todos" para volver a ver el inventario completo.'}
               </p>
               <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
                 {equipos.length === 0 ? (
                   <>
-                    <button onClick={() => setVista('nuevo')} style={styles.fichaPrimaryBtn}>
-                      + Registrar primer equipo
-                    </button>
+                    {esAdmin && (
+                      <button onClick={() => setVista('nuevo')} style={styles.fichaPrimaryBtn}>
+                        + Registrar primer equipo
+                      </button>
+                    )}
                     <button onClick={() => setVista('escanear')} style={styles.whiteClayActionBtn}>
                       Probar Escáner QR
                     </button>
@@ -691,17 +708,26 @@ export default function EquiposCatalog({
             setEquipoFicha(null);
             calcularResumenesParaEquipos(equipos);
           }}
-          onEdit={(eq) => {
-            setEquipoFicha(null);
-            handleEdit(eq);
-          }}
-          onDelete={async (id) => {
-            await handleDelete(id);
-            setEquipoFicha(null);
-          }}
+          // Editar y eliminar solo se ofrecen a administradores (la base de datos también lo exige)
+          onEdit={
+            esAdmin
+              ? (eq) => {
+                  setEquipoFicha(null);
+                  handleEdit(eq);
+                }
+              : undefined
+          }
+          onDelete={
+            esAdmin
+              ? async (id) => {
+                  await handleDelete(id);
+                  setEquipoFicha(null);
+                }
+              : undefined
+          }
           onSemaforoChange={() => calcularResumenesParaEquipos(equipos)}
           currentUserEmail={session.user.email}
-          puedeAjustarSemaforo={esAdmin}
+          esAdmin={esAdmin}
         />
       )}
 
@@ -748,6 +774,22 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 800,
     margin: '0 0 2px 0',
     letterSpacing: '-0.3px',
+  },
+  rolChip: {
+    display: 'inline-block',
+    padding: '1px 7px',
+    marginRight: '2px',
+    borderRadius: '999px',
+    fontSize: '10px',
+    fontWeight: 800,
+    letterSpacing: '0.02em',
+    background: '#e0f2fe',
+    color: '#075985',
+    verticalAlign: 'middle',
+  },
+  rolChipAdmin: {
+    background: '#ede9fe',
+    color: '#5b21b6',
   },
   subtitle: {
     color: '#475569',

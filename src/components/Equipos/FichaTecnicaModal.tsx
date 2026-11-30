@@ -24,8 +24,8 @@ interface FichaTecnicaProps {
   onDelete?: (id: string) => void;
   onSemaforoChange?: () => void;
   currentUserEmail?: string;
-  /** Solo administradores verificados pueden ajustar el semáforo y el ciclo a mano. */
-  puedeAjustarSemaforo?: boolean;
+  /** Administrador verificado: ajusta semáforo/ciclo y registra trabajo a nombre de otros. */
+  esAdmin?: boolean;
 }
 
 type SeccionModal = 'ficha' | 'servicio' | 'historial';
@@ -45,7 +45,7 @@ export default function FichaTecnicaModal({
   onDelete,
   onSemaforoChange,
   currentUserEmail,
-  puedeAjustarSemaforo = false,
+  esAdmin = false,
 }: FichaTecnicaProps) {
   const perfilActual = obtenerPerfilUsuario(
     currentUserEmail ? { user: { email: currentUserEmail } } : undefined
@@ -115,7 +115,7 @@ export default function FichaTecnicaModal({
   const ultimoIngeniero = resumenSemaforo.ultimoIngeniero;
 
   const handleCambiarCicloEquipo = (nuevoCiclo: CicloMeses) => {
-    if (!puedeAjustarSemaforo) return;
+    if (!esAdmin) return;
     guardarCicloEquipo(claveEquipo, nuevoCiclo);
     setCicloForm(nuevoCiclo);
     setTickSemaforo((t) => t + 1);
@@ -123,7 +123,7 @@ export default function FichaTecnicaModal({
   };
 
   const handleCambiarSemaforo = async (nuevoEstado: EstadoSemaforo) => {
-    if (!puedeAjustarSemaforo) return;
+    if (!esAdmin) return;
     establecerOverrideSemaforo(claveEquipo, nuevoEstado);
     setTickSemaforo((t) => t + 1);
     if (onSemaforoChange) onSemaforoChange();
@@ -236,6 +236,8 @@ export default function FichaTecnicaModal({
           <ChecklistScreen
             idOrden={idOrdenActiva}
             equipo={equipo}
+            esAdmin={esAdmin}
+            tecnicoActual={perfilActual.nombreMostrar}
             onBack={() => {
               setShowChecklist(false);
               cargarHistorial();
@@ -328,70 +330,68 @@ export default function FichaTecnicaModal({
               <h3 style={styles.serialTitle}>SN: {equipo.numero_serie}</h3>
               <p style={styles.semaforoDesc}>{semaforoTexto}</p>
 
-              {/* Controles de Semáforo y Ciclo de Mantenimiento */}
-              <div style={styles.semaforoControlBox}>
-                <div style={styles.semaforoControlRow}>
-                  <span style={styles.controlLabel}>Estado del Semáforo:</span>
-                  <div style={styles.semaforoSwitchGroup}>
-                    {(['verde', 'amarillo', 'rojo'] as EstadoSemaforo[]).map((est) => {
-                      const active = estadoSemaforo === est;
-                      const colors = {
-                        verde: { bg: '#dcfce7', color: '#065f46', dot: '#16a34a', label: 'Verde' },
-                        amarillo: { bg: '#fef9c3', color: '#854d0e', dot: '#ca8a04', label: 'Amarillo' },
-                        rojo: { bg: '#ffe4e6', color: '#9f1239', dot: '#e11d48', label: 'Rojo' },
-                      }[est];
-                      return (
+              {/* Ajuste manual de semáforo y ciclo: solo administradores */}
+              {esAdmin && (
+                <div style={styles.semaforoControlBox}>
+                  <div style={styles.semaforoControlRow}>
+                    <span style={styles.controlLabel}>Estado del Semáforo:</span>
+                    <div style={styles.semaforoSwitchGroup}>
+                      {(['verde', 'amarillo', 'rojo'] as EstadoSemaforo[]).map((est) => {
+                        const active = estadoSemaforo === est;
+                        const colors = {
+                          verde: { bg: '#dcfce7', color: '#065f46', dot: '#16a34a', label: 'Verde' },
+                          amarillo: { bg: '#fef9c3', color: '#854d0e', dot: '#ca8a04', label: 'Amarillo' },
+                          rojo: { bg: '#ffe4e6', color: '#9f1239', dot: '#e11d48', label: 'Rojo' },
+                        }[est];
+                        return (
+                          <button
+                            key={est}
+                            type="button"
+                            onClick={() => handleCambiarSemaforo(est)}
+                            style={{
+                              ...styles.semaforoSwitchBtn,
+                              background: active ? colors.bg : '#ffffff',
+                              color: active ? colors.color : '#475569',
+                              border: active ? `1.5px solid ${colors.dot}` : '1px solid rgba(255,255,255,0.9)',
+                              fontWeight: active ? 800 : 600,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                backgroundColor: colors.dot,
+                                display: 'inline-block',
+                              }}
+                            />
+                            {colors.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div style={{ ...styles.semaforoControlRow, marginTop: '8px' }}>
+                    <span style={styles.controlLabel}>Ciclo programado:</span>
+                    <div style={styles.semaforoSwitchGroup}>
+                      {([3, 6, 12] as CicloMeses[]).map((c) => (
                         <button
-                          key={est}
+                          key={c}
                           type="button"
-                          onClick={() => handleCambiarSemaforo(est)}
-                          disabled={!puedeAjustarSemaforo}
-                          title={puedeAjustarSemaforo ? undefined : 'Solo un administrador puede ajustar el semáforo'}
+                          onClick={() => handleCambiarCicloEquipo(c)}
                           style={{
-                            ...styles.semaforoSwitchBtn,
-                            background: active ? colors.bg : '#ffffff',
-                            color: active ? colors.color : '#475569',
-                            border: active ? `1.5px solid ${colors.dot}` : '1px solid rgba(255,255,255,0.9)',
-                            fontWeight: active ? 800 : 600,
+                            ...styles.cicloPillBtn,
+                            ...(resumenSemaforo.cicloMeses === c ? styles.cicloPillBtnActive : {}),
                           }}
                         >
-                          <span
-                            style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              backgroundColor: colors.dot,
-                              display: 'inline-block',
-                            }}
-                          />
-                          {colors.label}
+                          {c}m
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
                 </div>
-
-                <div style={{ ...styles.semaforoControlRow, marginTop: '8px' }}>
-                  <span style={styles.controlLabel}>Ciclo programado:</span>
-                  <div style={styles.semaforoSwitchGroup}>
-                    {([3, 6, 12] as CicloMeses[]).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => handleCambiarCicloEquipo(c)}
-                        disabled={!puedeAjustarSemaforo}
-                        title={puedeAjustarSemaforo ? undefined : 'Solo un administrador puede cambiar el ciclo'}
-                        style={{
-                          ...styles.cicloPillBtn,
-                          ...(resumenSemaforo.cicloMeses === c ? styles.cicloPillBtnActive : {}),
-                        }}
-                      >
-                        {c}m
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div style={styles.specsGrid}>
                 <div style={styles.specItem}>
@@ -561,6 +561,10 @@ export default function FichaTecnicaModal({
 
                   <div>
                     <label style={styles.label}>Ingeniero Responsable Asignado</label>
+                    {!esAdmin ? (
+                      // Un técnico registra el trabajo a su propio nombre
+                      <input type="text" value={tecnico} readOnly style={{ ...styles.input, opacity: 0.85 }} />
+                    ) : (
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <select
                         value={tecnico}
@@ -582,6 +586,7 @@ export default function FichaTecnicaModal({
                         style={{ ...styles.input, flex: 1 }}
                       />
                     </div>
+                    )}
                   </div>
 
                   <div>
