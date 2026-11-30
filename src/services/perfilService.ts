@@ -12,7 +12,7 @@ export interface PerfilIngeniero {
   email: string;
   nombre: string;
   apellidos: string;
-  nombreMostrar: string; // Nombre de usuario / firma técnica, ej: "Ing. Gabriel Flores"
+  nombreMostrar: string; // Nombre de usuario / firma técnica, ej: "Ing. Nombre Apellido"
   rol: RolUsuario;
   especialidad: string;
   telefono?: string;
@@ -23,51 +23,18 @@ const PROFILE_STORAGE_PREFIX = 'techcare_perfil_usuario_';
 const ACTIVE_PROFILE_KEY = 'techcare_perfil_activo';
 const ENGINEERS_ROSTER_KEY = 'techcare_directorio_ingenieros';
 
-export const INGENIEROS_PREDETERMINADOS: PerfilIngeniero[] = [
-  {
-    id: 'ing-gabriel',
-    email: 'gbfloresarguello@gmail.com',
-    nombre: 'Gabriel',
-    apellidos: 'Flores Argüello',
-    nombreMostrar: 'Ing. Gabriel Flores',
-    rol: 'administrador',
-    especialidad: 'Arquitectura, Almacenamiento y Diagnóstico S.M.A.R.T.',
-    actualizadoEn: '2026-11-01T10:00:00Z',
-  },
-  {
-    id: 'ing-cinthia',
-    email: 'cinthia.lopez@techcare.mx',
-    nombre: 'Cinthia Jimena',
-    apellidos: 'López Álvarez',
-    nombreMostrar: 'Ing. Cinthia López',
-    rol: 'tecnico',
-    especialidad: 'Refrigeración, Disipación Térmica y Mantenimiento Preventivo',
-    actualizadoEn: '2026-11-01T10:00:00Z',
-  },
-  {
-    id: 'ing-ariadna',
-    email: 'ariadna.juarez@techcare.mx',
-    nombre: 'Ariadna Sarahi',
-    apellidos: 'Juárez Argüello',
-    nombreMostrar: 'Ing. Ariadna Juárez',
-    rol: 'administrador',
-    especialidad: 'Gestión de Activos, Calidad y Auditoría de Servicio',
-    actualizadoEn: '2026-11-01T10:00:00Z',
-  },
-  {
-    id: 'ing-edgar',
-    email: 'edgar.alegria@techcare.mx',
-    nombre: 'Edgar Maximiliano',
-    apellidos: 'Alegría Alcántara',
-    nombreMostrar: 'Ing. Edgar Alegría',
-    rol: 'tecnico',
-    especialidad: 'Electrónica de Placa Base, Puertos y Fuente de Poder',
-    actualizadoEn: '2026-11-01T10:00:00Z',
-  },
-];
+/**
+ * Ya no se incluyen ingenieros reales en el código (nombres y correos personales quedaban
+ * expuestos en el bundle público). El directorio se construye con las cuentas registradas
+ * (vista `directorio_ingenieros` en Supabase) y con los integrantes que agregue cada usuario.
+ */
+export const INGENIEROS_PREDETERMINADOS: PerfilIngeniero[] = [];
+
+// Identificadores de la plantilla fija que versiones anteriores guardaron en cada teléfono.
+const IDS_DIRECTORIO_LEGADO = new Set(['ing-gabriel', 'ing-cinthia', 'ing-ariadna', 'ing-edgar']);
 
 let memoryProfile: PerfilIngeniero | null = null;
-let memoryRoster: PerfilIngeniero[] = [...INGENIEROS_PREDETERMINADOS];
+let memoryRoster: PerfilIngeniero[] = [];
 
 function hasLocalStorage(): boolean {
   try {
@@ -86,15 +53,73 @@ export function obtenerDirectorioIngenieros(): PerfilIngeniero[] {
   }
   try {
     const raw = localStorage.getItem(ENGINEERS_ROSTER_KEY);
-    if (!raw) {
-      localStorage.setItem(ENGINEERS_ROSTER_KEY, JSON.stringify(INGENIEROS_PREDETERMINADOS));
-      return [...INGENIEROS_PREDETERMINADOS];
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as PerfilIngeniero[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...INGENIEROS_PREDETERMINADOS];
+    if (!Array.isArray(parsed)) return [];
+    // Purga la plantilla fija con datos personales que guardaban versiones anteriores.
+    const limpios = parsed.filter((ing) => !IDS_DIRECTORIO_LEGADO.has(ing.id));
+    if (limpios.length !== parsed.length) {
+      localStorage.setItem(ENGINEERS_ROSTER_KEY, JSON.stringify(limpios));
+    }
+    return limpios;
   } catch {
-    return [...INGENIEROS_PREDETERMINADOS];
+    return [];
   }
+}
+
+/**
+ * Registra el perfil del usuario actual en el servidor y en el directorio local, y
+ * descarga el directorio de ingenieros registrados (solo nombre y especialidad).
+ * Si no hay conexión, se conserva el directorio local.
+ */
+export async function cargarDirectorioDesdeServidor(session?: any): Promise<PerfilIngeniero[]> {
+  if (session?.user) {
+    const propio = obtenerPerfilUsuario(session);
+    sincronizarIngenieroEnDirectorio(propio);
+    const sb = getSupabase();
+    if (sb && typeof sb.from === 'function') {
+      try {
+        await sb.from('usuario').upsert([
+          {
+            id_usuario: session.user.id,
+            nombre: propio.nombreMostrar,
+            correo: propio.email,
+            especialidad: propio.especialidad,
+          },
+        ]);
+      } catch {
+        // Sin conexión: se reintenta en el siguiente inicio
+      }
+    }
+  }
+
+  const sb = getSupabase();
+  if (sb && typeof sb.from === 'function') {
+    try {
+      const { data, error } = await sb
+        .from('directorio_ingenieros')
+        .select('id_usuario, nombre, especialidad');
+      if (!error && Array.isArray(data)) {
+        for (const fila of data) {
+          if (!fila?.id_usuario || !fila?.nombre) continue;
+          if (session?.user?.id === fila.id_usuario) continue; // el propio perfil ya está
+          sincronizarIngenieroEnDirectorio({
+            id: fila.id_usuario,
+            email: '',
+            nombre: fila.nombre,
+            apellidos: '',
+            nombreMostrar: fila.nombre,
+            rol: 'tecnico',
+            especialidad: fila.especialidad || 'Soporte Técnico y Mantenimiento Preventivo',
+            actualizadoEn: new Date().toISOString(),
+          });
+        }
+      }
+    } catch {
+      // Sin conexión: se usa el directorio local
+    }
+  }
+  return obtenerDirectorioIngenieros();
 }
 
 /**
@@ -298,6 +323,7 @@ export async function actualizarPerfilUsuario(
             id_usuario: perfilActualizado.id,
             nombre: perfilActualizado.nombreMostrar,
             correo: perfilActualizado.email,
+            especialidad: perfilActualizado.especialidad,
           },
         ]);
       }

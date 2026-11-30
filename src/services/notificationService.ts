@@ -379,3 +379,129 @@ export function limpiarNotificacionesDisparadas(): void {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// HU8 — Revisión automática de vencimientos
+// ---------------------------------------------------------------------------
+
+const VENCIMIENTOS_AVISADOS_KEY = 'techcare_vencimientos_avisados';
+const memoryAvisados = new Set<string>();
+
+function getSupabaseGlobal(): any {
+  const g = globalThis as any;
+  if (g.__techcare_supabase) return g.__techcare_supabase;
+  if (typeof window !== 'undefined' && (window as any).__techcare_supabase) {
+    return (window as any).__techcare_supabase;
+  }
+  return null;
+}
+
+function leerAvisados(): Set<string> {
+  if (!hasLocalStorage()) return memoryAvisados;
+  try {
+    const raw = localStorage.getItem(VENCIMIENTOS_AVISADOS_KEY);
+    return new Set<string>(raw ? JSON.parse(raw) : []);
+  } catch {
+    return memoryAvisados;
+  }
+}
+
+function guardarAvisados(avisados: Set<string>): void {
+  avisados.forEach((k) => memoryAvisados.add(k));
+  if (!hasLocalStorage()) return;
+  try {
+    // Se conservan los últimos 200 avisos para no crecer sin límite
+    localStorage.setItem(VENCIMIENTOS_AVISADOS_KEY, JSON.stringify([...avisados].slice(-200)));
+  } catch {
+    // Ignorar
+  }
+}
+
+function normalizarNombre(nombre: string): string {
+  return (nombre || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export interface EquipoVencimiento {
+  idEquipo: string;
+  numeroSerie?: string;
+  tipoDispositivo?: string;
+  estadoSemaforo: EstadoSemaforo;
+  esManual?: boolean;
+  ultimoIngeniero: string;
+  proximaFecha: string;
+}
+
+/**
+ * Revisa los equipos con semáforo ROJO calculado (no ajustado a mano) y:
+ *  1. Registra el aviso en la tabla `notificacion_vencimiento`, dirigido al último
+ *     ingeniero responsable, para que quede en el servidor aunque no esté conectado.
+ *  2. Muestra la notificación en ESTE teléfono solo si el usuario actual es ese
+ *     ingeniero (o es administrador).
+ * Cada vencimiento se avisa una sola vez por usuario en cada teléfono.
+ * Devuelve las notificaciones mostradas en este teléfono.
+ */
+export async function revisarVencimientosYNotificar(
+  equipos: EquipoVencimiento[],
+  usuario: { nombreMostrar: string; esAdmin: boolean }
+): Promise<NotificacionVencimientoPayload[]> {
+  const avisados = leerAvisados();
+  const mostradas: NotificacionVencimientoPayload[] = [];
+  const sb = getSupabaseGlobal();
+
+  for (const eq of equipos) {
+    if (eq.estadoSemaforo !== 'rojo' || eq.esManual) continue;
+
+    // Clave por equipo, vencimiento y usuario: si otro ingeniero usa este teléfono, también recibe el suyo.
+    const clave = `${eq.idEquipo}|${eq.proximaFecha}|${normalizarNombre(usuario.nombreMostrar)}`;
+    if (avisados.has(clave)) continue;
+
+    const destinatario = eq.ultimoIngeniero || TECNICO_NO_REGISTRADO;
+    const esParaMi = usuario.esAdmin || normalizarNombre(destinatario) === normalizarNombre(usuario.nombreMostrar);
+    const tipo = (eq.tipoDispositivo || 'Equipo').toUpperCase();
+    const serie = eq.numeroSerie || 'SN-EQUIPO';
+    const mensaje = `Atención ${destinatario}: el equipo ${tipo} con serie ${serie} tiene su mantenimiento vencido desde ${eq.proximaFecha}.`;
+
+    // 1. Bitácora en el servidor (la restricción única evita duplicados entre teléfonos)
+    if (sb && typeof sb.from === 'function') {
+      try {
+        await sb.from('notificacion_vencimiento').upsert(
+          [
+            {
+              id_equipo: eq.idEquipo,
+              ingeniero_destinatario: destinatario,
+              estado_semaforo: 'rojo',
+              proxima_fecha_mtto: eq.proximaFecha,
+              mensaje,
+            },
+          ],
+          { onConflict: 'id_equipo,proxima_fecha_mtto,estado_semaforo', ignoreDuplicates: true }
+        );
+      } catch {
+        // Sin conexión: el aviso local sigue funcionando
+      }
+    }
+
+    // 2. Notificación en este teléfono solo para el responsable
+    if (esParaMi) {
+      const notif = await dispararNotificacionVencimiento({
+        idEquipo: eq.idEquipo,
+        numeroSerie: serie,
+        tipoDispositivo: eq.tipoDispositivo || 'Equipo',
+        ultimoIngeniero: destinatario,
+        proximaFecha: eq.proximaFecha,
+        estadoSemaforo: 'rojo',
+        mensaje,
+      });
+      mostradas.push(notif);
+    }
+
+    avisados.add(clave);
+  }
+
+  guardarAvisados(avisados);
+  return mostradas;
+}

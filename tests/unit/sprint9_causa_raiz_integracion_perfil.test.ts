@@ -92,7 +92,7 @@ describe('Sprint 9 · Análisis de Causa Raíz, Fallas Recurrentes (HU9), Perfil
   test('Módulo de Perfil de Ingeniero: Permite actualizar el nombre de usuario / firma y sincronizar con la plantilla de asignación', async () => {
     const actualizado = await actualizarPerfilUsuario({
       id: 'usr-test-01',
-      email: 'gbfloresarguello@gmail.com',
+      email: 'ingeniero.prueba@techcare.test',
       nombre: 'Gabriel',
       apellidos: 'Flores Argüello',
       nombreMostrar: 'Ing. Gabriel Flores (Líder Técnico)',
@@ -104,7 +104,7 @@ describe('Sprint 9 · Análisis de Causa Raíz, Fallas Recurrentes (HU9), Perfil
     expect(actualizado.rol).toBe('administrador');
 
     const recuperado = obtenerPerfilUsuario({
-      user: { id: 'usr-test-01', email: 'gbfloresarguello@gmail.com' },
+      user: { id: 'usr-test-01', email: 'ingeniero.prueba@techcare.test' },
     });
     expect(recuperado.nombreMostrar).toBe('Ing. Gabriel Flores (Líder Técnico)');
 

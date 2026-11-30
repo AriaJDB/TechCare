@@ -20,6 +20,7 @@ export const TemperaturaModal: React.FC<TemperaturaModalProps> = ({
   const [tempCpuPost, setTempCpuPost] = useState<number>(initialData?.tempCpuPost || 61);
   const [tempGpuPost, setTempGpuPost] = useState<number>(initialData?.tempGpuPost || 58);
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
   // Evaluación en tiempo real
   const evaluacion = evaluarTemperatura(
@@ -39,9 +40,16 @@ export const TemperaturaModal: React.FC<TemperaturaModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGuardando(true);
-    await onSave(evaluacion);
-    setGuardando(false);
-    onClose();
+    setErrorGuardado(null);
+    try {
+      await onSave(evaluacion);
+      onClose();
+    } catch (err: any) {
+      // Los datos quedan respaldados en el teléfono; el modal sigue abierto para reintentar.
+      setErrorGuardado(err?.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const alertaColor = {
@@ -188,6 +196,11 @@ export const TemperaturaModal: React.FC<TemperaturaModalProps> = ({
             </div>
           </div>
 
+          {errorGuardado && (
+            <p role="alert" style={{ color: '#b91c1c', fontSize: '12px', fontWeight: 600, margin: '0 0 8px' }}>
+              {errorGuardado}
+            </p>
+          )}
           <div style={styles.footer}>
             <button
               type="submit"

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { supabase } from '../../supabaseClient';
+import { escaparPatronLike } from '../../utils/filtrosSupabase';
 
 interface QRScannerScreenProps {
   onBack: () => void;
@@ -58,11 +59,23 @@ export default function QRScannerScreen({
       }
 
       // 2. Consultar en Supabase
-      const { data, error } = await supabase
+      //    Dos consultas parametrizadas: el texto del QR nunca se concatena en el filtro,
+      //    así comillas, comas o comodines (% _) no pueden alterar la búsqueda.
+      let { data, error } = await supabase
         .from('equipo')
         .select('*')
-        .or(`codigo_qr.eq."${cleanCode}",numero_serie.ilike."${cleanCode}"`)
+        .eq('codigo_qr', cleanCode)
+        .limit(1)
         .maybeSingle();
+
+      if (!error && !data) {
+        ({ data, error } = await supabase
+          .from('equipo')
+          .select('*')
+          .ilike('numero_serie', escaparPatronLike(cleanCode))
+          .limit(1)
+          .maybeSingle());
+      }
 
       if (error) {
         console.error('Error buscando equipo en Supabase:', error);

@@ -29,8 +29,20 @@ const mockSupabase = {
         }),
       })),
     })),
+    update: jest.fn(() => ({
+      eq: jest.fn(() => ({
+        select: jest.fn(() => ({
+          single: jest.fn().mockResolvedValue({
+            data: { id_evidencia: '1', etapa: 'antes', url_imagen: 'nueva.jpg' },
+            error: null,
+          }),
+        })),
+      })),
+    })),
     delete: jest.fn(() => ({
-      eq: jest.fn().mockResolvedValue({ error: null }),
+      eq: jest.fn(() => ({
+        select: jest.fn().mockResolvedValue({ data: [{ id_evidencia: 'x' }], error: null }),
+      })),
     })),
   })),
   storage: {
@@ -221,6 +233,43 @@ describe('Sprint 7 · Bitácora fotográfica de evidencias (HU6)', () => {
       expect(reemplazo.etapa).toBe('antes');
       const cacheadas = obtenerBorradorEvidencias(idOrden);
       expect(cacheadas.filter((e) => e.etapa === 'antes')).toHaveLength(1);
+    });
+
+    it('informa el error si el servidor rechaza la subida (no simula éxito)', async () => {
+      (mockSupabase.storage.from as jest.Mock).mockImplementationOnce(() => ({
+        upload: jest.fn().mockResolvedValue({ error: { message: 'new row violates row-level security policy' } }),
+        createSignedUrl: jest.fn(),
+        remove: jest.fn(),
+      }));
+
+      await expect(
+        adjuntarEvidencia({
+          idOrden: 'orden-test-sprint7-rls',
+          etapa: 'antes',
+          file: dummyFileValid,
+          evidenciasActuales: [],
+        })
+      ).rejects.toThrow('No se pudo subir la fotografía');
+      expect(obtenerBorradorEvidencias('orden-test-sprint7-rls')).toHaveLength(0);
+    });
+
+    it('no elimina localmente una foto si el servidor rechaza el borrado', async () => {
+      const idOrden = 'orden-test-sprint7-del-rls';
+      guardarBorradorEvidencias(idOrden, [
+        { id_evidencia: 'uuid-servidor-1', id_orden: idOrden, url_imagen: 'x.jpg', etapa: 'antes' },
+      ]);
+      (mockSupabase.from as jest.Mock).mockImplementationOnce(() => ({
+        delete: jest.fn(() => ({
+          eq: jest.fn(() => ({
+            select: jest.fn().mockResolvedValue({ data: [], error: null }),
+          })),
+        })),
+      }));
+
+      await expect(eliminarEvidencia('uuid-servidor-1', idOrden, 'x.jpg')).rejects.toThrow(
+        'No se pudo eliminar la fotografía'
+      );
+      expect(obtenerBorradorEvidencias(idOrden)).toHaveLength(1);
     });
 
     it('elimina una fotografía asociada y actualiza el almacenamiento local', async () => {

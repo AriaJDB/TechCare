@@ -401,73 +401,92 @@ export async function adjuntarEvidencia(params: {
   const timestamp = Date.now();
   const filePath = `${idOrden}/${etapa}_${timestamp}.jpg`;
   let publicOrSignedUrl = comp.dataUrl;
-
-  try {
-    const sb = getSupabase();
-    const st = sb?.storage;
-    if (st && typeof st.from === 'function') {
-      const bucket = st.from(BUCKET_EVIDENCIAS);
-      if (bucket && typeof bucket.upload === 'function') {
-        const { error: uploadError } = await bucket.upload(filePath, comp.blob, {
-          contentType: 'image/jpeg',
-          upsert: true,
-        });
-
-        if (!uploadError && typeof bucket.createSignedUrl === 'function') {
-          const { data: signData } = await bucket.createSignedUrl(filePath, 3600);
-          if (signData?.signedUrl) {
-            publicOrSignedUrl = signData.signedUrl;
-          }
-        }
-      }
-    }
-  } catch {
-    // Modo offline o simulación
-  }
-
   let nuevoRegistro: EvidenciaItem | null = null;
-  try {
-    const sb = getSupabase();
-    if (sb) {
-      if (yaExisteEtapa) {
-        const existente = actuales.find((e) => e.etapa === etapa);
-        if (existente) {
-          await sb
-            .from('evidencia_fotografica')
-            .delete()
-            .eq('id_evidencia', existente.id_evidencia);
-        }
-      }
+  const sb = getSupabase();
 
-      const { data: dbData, error: dbError } = await sb
-        .from('evidencia_fotografica')
-        .insert([
-          {
-            id_orden: idOrden,
-            url_imagen: filePath,
-            etapa,
-          },
-        ])
-        .select()
-        .single();
+  // Sin cliente de Supabase (modo sin conexión / pruebas) la foto solo se guarda localmente.
+  // Con cliente, cualquier fallo se informa al usuario en lugar de simular éxito:
+  // supabase-js no lanza excepciones, devuelve `{ error }`, así que se revisa cada respuesta.
+  if (sb) {
+    const bucket = sb.storage?.from?.(BUCKET_EVIDENCIAS);
+    if (!bucket || typeof bucket.upload !== 'function') {
+      throw new Error('El almacenamiento de evidencias no está disponible. Intenta de nuevo.');
+    }
 
-      if (!dbError && dbData) {
-        nuevoRegistro = {
-          id_evidencia: dbData.id_evidencia || `ev-${timestamp}`,
-          id_orden: idOrden,
-          id_equipo: idEquipo,
-          url_imagen: dbData.url_imagen || filePath,
-          signed_url: publicOrSignedUrl,
-          etapa: dbData.etapa || etapa,
-          fecha_carga: dbData.fecha_carga || new Date().toISOString(),
-          comprimida: comp.comprimida,
-          peso_original_kb: comp.pesoOriginalKb,
-          peso_final_kb: comp.pesoFinalKb,
-        };
+    let uploadError: any;
+    try {
+      ({ error: uploadError } = await bucket.upload(filePath, comp.blob, {
+        contentType: 'image/jpeg',
+        upsert: true,
+      }));
+    } catch (err) {
+      uploadError = err;
+    }
+    if (uploadError) {
+      throw new Error(
+        `No se pudo subir la fotografía al servidor (${uploadError.message || 'sin conexión'}). Intenta de nuevo.`
+      );
+    }
+
+    if (typeof bucket.createSignedUrl === 'function') {
+      const { data: signData } = await bucket.createSignedUrl(filePath, 3600);
+      if (signData?.signedUrl) {
+        publicOrSignedUrl = signData.signedUrl;
       }
     }
-  } catch {
-    // Fallback offline
+
+    // Si ya había foto en esta etapa se ACTUALIZA el registro (operación atómica) en lugar
+    // de borrar e insertar: así nunca se pierde la foto anterior si algo falla a la mitad.
+    const existente = yaExisteEtapa ? actuales.find((e) => e.etapa === etapa) : undefined;
+    const esRegistroServidor = existente && !existente.id_evidencia.startsWith('ev-');
+    const consulta = esRegistroServidor
+      ? sb
+          .from('evidencia_fotografica')
+          .update({ url_imagen: filePath, fecha_carga: new Date().toISOString() })
+          .eq('id_evidencia', existente!.id_evidencia)
+      : sb.from('evidencia_fotografica').insert([{ id_orden: idOrden, url_imagen: filePath, etapa }]);
+
+    let dbData: any;
+    let dbError: any;
+    try {
+      ({ data: dbData, error: dbError } = await consulta.select().single());
+    } catch (err) {
+      dbError = err;
+    }
+
+    if (dbError || !dbData) {
+      // Revertir la subida para no dejar archivos huérfanos en Storage.
+      try {
+        await bucket.remove?.([filePath]);
+      } catch {
+        // Si tampoco se puede borrar, el archivo queda sin registro pero no se pierde nada.
+      }
+      throw new Error(
+        `La fotografía se subió pero no se pudo registrar en la orden (${dbError?.message || 'sin permiso'}). Intenta de nuevo.`
+      );
+    }
+
+    // La foto anterior de la etapa ya no está referenciada: se elimina de Storage.
+    if (existente?.url_imagen && existente.url_imagen !== filePath && !existente.url_imagen.startsWith('data:')) {
+      try {
+        await bucket.remove?.([existente.url_imagen]);
+      } catch {
+        // No crítico: el registro ya apunta a la foto nueva.
+      }
+    }
+
+    nuevoRegistro = {
+      id_evidencia: dbData.id_evidencia || `ev-${timestamp}`,
+      id_orden: idOrden,
+      id_equipo: idEquipo,
+      url_imagen: dbData.url_imagen || filePath,
+      signed_url: publicOrSignedUrl,
+      etapa: dbData.etapa || etapa,
+      fecha_carga: dbData.fecha_carga || new Date().toISOString(),
+      comprimida: comp.comprimida,
+      peso_original_kb: comp.pesoOriginalKb,
+      peso_final_kb: comp.pesoFinalKb,
+    };
   }
 
   const itemFinal: EvidenciaItem = nuevoRegistro || {
@@ -497,19 +516,37 @@ export async function eliminarEvidencia(
   urlImagen?: string,
   idEquipo?: string
 ): Promise<void> {
-  try {
-    const sb = getSupabase();
-    if (urlImagen && !urlImagen.startsWith('data:')) {
-      const st = sb?.storage;
-      if (st && typeof st.from === 'function') {
-        await st.from(BUCKET_EVIDENCIAS).remove([urlImagen]);
+  const sb = getSupabase();
+  if (sb) {
+    // Primero se borra el registro: si el servidor lo rechaza (orden cerrada, sin permiso),
+    // la foto se conserva y se informa el motivo.
+    let mensaje: string | null = null;
+    if (!idEvidencia.startsWith('ev-')) {
+      try {
+        const { data, error } = await sb
+          .from('evidencia_fotografica')
+          .delete()
+          .eq('id_evidencia', idEvidencia)
+          .select('id_evidencia');
+        if (error) mensaje = error.message;
+        else if (Array.isArray(data) && data.length === 0) {
+          mensaje = 'no tienes permiso o la orden ya está cerrada';
+        }
+      } catch (err: any) {
+        mensaje = err?.message || 'sin conexión';
       }
     }
-    if (sb) {
-      await sb.from('evidencia_fotografica').delete().eq('id_evidencia', idEvidencia);
+    if (mensaje) {
+      throw new Error(`No se pudo eliminar la fotografía (${mensaje}).`);
     }
-  } catch {
-    // Si falla Supabase, actualizar localmente
+
+    if (urlImagen && !urlImagen.startsWith('data:')) {
+      try {
+        await sb.storage?.from?.(BUCKET_EVIDENCIAS)?.remove?.([urlImagen]);
+      } catch {
+        // El registro ya no existe; un archivo huérfano no afecta la trazabilidad.
+      }
+    }
   }
 
   const restantes = obtenerBorradorEvidencias(idOrden).filter((e) => e.id_evidencia !== idEvidencia);

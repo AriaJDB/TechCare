@@ -27,6 +27,7 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
   const [rj45, setRj45] = useState<EstadoPuerto>(initialData?.rj45 || 'ok');
   const [observaciones, setObservaciones] = useState(initialData?.observaciones || '');
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
   const getValorPuerto = (id: string): EstadoPuerto => {
     switch (id) {
@@ -60,16 +61,23 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGuardando(true);
-    await onSave({
-      usb_a: usbA,
-      usb_c: usbC,
-      hdmi,
-      audio,
-      rj45,
-      observaciones,
-    });
-    setGuardando(false);
-    onClose();
+    setErrorGuardado(null);
+    try {
+      await onSave({
+        usb_a: usbA,
+        usb_c: usbC,
+        hdmi,
+        audio,
+        rj45,
+        observaciones,
+      });
+      onClose();
+    } catch (err: any) {
+      // Los datos quedan respaldados en el teléfono; el modal sigue abierto para reintentar.
+      setErrorGuardado(err?.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -142,6 +150,11 @@ export const PuertosModal: React.FC<PuertosModalProps> = ({
             />
           </div>
 
+          {errorGuardado && (
+            <p role="alert" style={{ color: '#b91c1c', fontSize: '12px', fontWeight: 600, margin: '0 0 8px' }}>
+              {errorGuardado}
+            </p>
+          )}
           <div style={styles.footer}>
             <button
               type="submit"

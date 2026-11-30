@@ -111,7 +111,12 @@ export default function EvidenciaFotografica({
   const handleEliminar = async (item: EvidenciaItem) => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    await eliminarEvidencia(item.id_evidencia, idOrden, item.url_imagen, idEquipo);
+    try {
+      await eliminarEvidencia(item.id_evidencia, idOrden, item.url_imagen, idEquipo);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo eliminar la fotografía.');
+      return;
+    }
     const filtradas = evidencias.filter((e) => e.id_evidencia !== item.id_evidencia);
     setEvidencias(filtradas);
     if (onEvidenciasChange) onEvidenciasChange(filtradas);

@@ -24,6 +24,8 @@ interface FichaTecnicaProps {
   onDelete?: (id: string) => void;
   onSemaforoChange?: () => void;
   currentUserEmail?: string;
+  /** Solo administradores verificados pueden ajustar el semáforo y el ciclo a mano. */
+  puedeAjustarSemaforo?: boolean;
 }
 
 type SeccionModal = 'ficha' | 'servicio' | 'historial';
@@ -43,6 +45,7 @@ export default function FichaTecnicaModal({
   onDelete,
   onSemaforoChange,
   currentUserEmail,
+  puedeAjustarSemaforo = false,
 }: FichaTecnicaProps) {
   const perfilActual = obtenerPerfilUsuario(
     currentUserEmail ? { user: { email: currentUserEmail } } : undefined
@@ -112,6 +115,7 @@ export default function FichaTecnicaModal({
   const ultimoIngeniero = resumenSemaforo.ultimoIngeniero;
 
   const handleCambiarCicloEquipo = (nuevoCiclo: CicloMeses) => {
+    if (!puedeAjustarSemaforo) return;
     guardarCicloEquipo(claveEquipo, nuevoCiclo);
     setCicloForm(nuevoCiclo);
     setTickSemaforo((t) => t + 1);
@@ -119,6 +123,7 @@ export default function FichaTecnicaModal({
   };
 
   const handleCambiarSemaforo = async (nuevoEstado: EstadoSemaforo) => {
+    if (!puedeAjustarSemaforo) return;
     establecerOverrideSemaforo(claveEquipo, nuevoEstado);
     setTickSemaforo((t) => t + 1);
     if (onSemaforoChange) onSemaforoChange();
@@ -154,7 +159,7 @@ export default function FichaTecnicaModal({
     const fechaBase = new Date(fecha + 'T12:00:00Z');
     const proximaCalc = calcularProximaFecha(fechaBase, cicloForm).toISOString().substring(0, 10);
 
-    await agregarMantenimiento({
+    const registro = await agregarMantenimiento({
       id_equipo: equipo.id || equipo.id_equipo,
       codigo_qr: equipo.codigo_qr,
       numero_serie: equipo.numero_serie,
@@ -170,14 +175,18 @@ export default function FichaTecnicaModal({
     });
 
     setGuardando(false);
-    setMensajeExito('Mantenimiento y causa raíz registrados en el historial.');
+    setMensajeExito(
+      registro.sincronizado === false
+        ? '⚠️ Mantenimiento guardado solo en este teléfono: no se pudo sincronizar con el servidor.'
+        : 'Mantenimiento y causa raíz registrados en el historial.'
+    );
     setDiagnostico('');
     setCausaRaiz('');
     setShowAddForm(false);
     await cargarHistorial();
     if (onSemaforoChange) onSemaforoChange();
 
-    setTimeout(() => setMensajeExito(''), 3500);
+    setTimeout(() => setMensajeExito(''), registro.sincronizado === false ? 6000 : 3500);
   };
 
   const semaforoConfig = {
@@ -336,6 +345,8 @@ export default function FichaTecnicaModal({
                           key={est}
                           type="button"
                           onClick={() => handleCambiarSemaforo(est)}
+                          disabled={!puedeAjustarSemaforo}
+                          title={puedeAjustarSemaforo ? undefined : 'Solo un administrador puede ajustar el semáforo'}
                           style={{
                             ...styles.semaforoSwitchBtn,
                             background: active ? colors.bg : '#ffffff',
@@ -368,6 +379,8 @@ export default function FichaTecnicaModal({
                         key={c}
                         type="button"
                         onClick={() => handleCambiarCicloEquipo(c)}
+                        disabled={!puedeAjustarSemaforo}
+                        title={puedeAjustarSemaforo ? undefined : 'Solo un administrador puede cambiar el ciclo'}
                         style={{
                           ...styles.cicloPillBtn,
                           ...(resumenSemaforo.cicloMeses === c ? styles.cicloPillBtnActive : {}),

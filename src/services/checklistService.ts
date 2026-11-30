@@ -485,6 +485,35 @@ export async function marcarTarea(idItem: string, completado: boolean): Promise<
 }
 
 /**
+ * Envía a Supabase un detalle técnico de la orden. La copia local ya quedó guardada,
+ * pero si el servidor rechaza o no recibe el cambio se lanza un error visible:
+ * supabase-js NO lanza excepciones, devuelve `{ error }`, por eso se revisa explícitamente.
+ */
+async function sincronizarDetalleOrden(idOrden: string, cambios: Record<string, unknown>): Promise<void> {
+  let mensaje: string | null = null;
+  try {
+    const { data, error } = await supabase
+      .from('orden_servicio')
+      .update(cambios)
+      .eq('id_orden', idOrden)
+      .select('id_orden');
+    if (error) {
+      mensaje = error.message;
+    } else if (Array.isArray(data) && data.length === 0) {
+      // RLS filtró la fila: el usuario no es dueño de la orden o ya está cerrada.
+      mensaje = 'no tienes permiso para modificar esta orden o ya está cerrada';
+    }
+  } catch (err: any) {
+    mensaje = err?.message || 'sin conexión';
+  }
+  if (mensaje) {
+    throw new Error(
+      `Se guardó una copia en este teléfono, pero no se pudo sincronizar con el servidor (${mensaje}). Intenta de nuevo.`
+    );
+  }
+}
+
+/**
  * Guarda los detalles de inspección de puertos físicos.
  */
 export async function guardarPuertosDetalle(
@@ -492,14 +521,7 @@ export async function guardarPuertosDetalle(
   detalle: PuertosDetalle
 ): Promise<void> {
   guardarTelemetriaLocal(idOrden, 'puertos', detalle);
-  try {
-    await supabase
-      .from('orden_servicio')
-      .update({ puertos_detalle: detalle })
-      .eq('id_orden', idOrden);
-  } catch {
-    // Si la columna aún no está en Supabase, la información sigue segura en telemetría local
-  }
+  await sincronizarDetalleOrden(idOrden, { puertos_detalle: detalle });
 }
 
 /**
@@ -510,14 +532,7 @@ export async function guardarTemperaturaDetalle(
   detalle: TemperaturaDetalle
 ): Promise<void> {
   guardarTelemetriaLocal(idOrden, 'temperatura', detalle);
-  try {
-    await supabase
-      .from('orden_servicio')
-      .update({ temperatura_detalle: detalle })
-      .eq('id_orden', idOrden);
-  } catch {
-    // Continúa con respaldo local
-  }
+  await sincronizarDetalleOrden(idOrden, { temperatura_detalle: detalle });
 }
 
 /**
@@ -528,14 +543,7 @@ export async function guardarSmartDetalle(
   detalle: SmartDetalle
 ): Promise<void> {
   guardarTelemetriaLocal(idOrden, 'smart', detalle);
-  try {
-    await supabase
-      .from('orden_servicio')
-      .update({ smart_detalle: detalle })
-      .eq('id_orden', idOrden);
-  } catch {
-    // Continúa con respaldo local
-  }
+  await sincronizarDetalleOrden(idOrden, { smart_detalle: detalle });
 }
 
 /**

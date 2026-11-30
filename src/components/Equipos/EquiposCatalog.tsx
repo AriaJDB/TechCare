@@ -10,13 +10,20 @@ import {
   getHistorialEquipo,
   calcularResumenSemaforoEquipo,
   establecerOverrideSemaforo,
+  limpiarOverridesSemaforo,
   type ResumenSemaforoEquipo,
   TECNICO_NO_REGISTRADO,
 } from '../../utils/historialService';
-import { obtenerPerfilUsuario, type PerfilIngeniero } from '../../services/perfilService';
+import {
+  cargarDirectorioDesdeServidor,
+  obtenerPerfilUsuario,
+  obtenerRolVerificado,
+  type PerfilIngeniero,
+} from '../../services/perfilService';
 import {
   inicializarPermisosNotificacion,
   dispararNotificacionVencimiento,
+  revisarVencimientosYNotificar,
 } from '../../services/notificationService';
 import type { EstadoSemaforo } from '../../utils/mantenimiento';
 
@@ -101,6 +108,8 @@ export default function EquiposCatalog({
     obtenerPerfilUsuario(session)
   );
   const [filtroSemaforo, setFiltroSemaforo] = useState<EstadoSemaforo | 'todos'>('todos');
+  // Solo un administrador verificado por el servidor puede ajustar el semáforo a mano.
+  const esAdmin = obtenerRolVerificado(session) === 'administrador';
 
   const calcularResumenesParaEquipos = async (listaEquipos: any[]) => {
     const nuevoMapa: Record<string, ResumenSemaforoEquipo> = {};
@@ -110,6 +119,7 @@ export default function EquiposCatalog({
       nuevoMapa[clave] = calcularResumenSemaforoEquipo(eq, hist);
     }
     setResumenMap(nuevoMapa);
+    return nuevoMapa;
   };
 
   const fetchEquipos = async () => {
@@ -121,7 +131,25 @@ export default function EquiposCatalog({
 
     if (!error && data) {
       setEquipos(data);
-      await calcularResumenesParaEquipos(data);
+      const mapa = await calcularResumenesParaEquipos(data);
+      // HU8: aviso automático de mantenimientos vencidos al último ingeniero responsable
+      revisarVencimientosYNotificar(
+        data
+          .filter((eq: any) => eq.id)
+          .map((eq: any) => {
+            const r = mapa[eq.id];
+            return {
+              idEquipo: eq.id,
+              numeroSerie: eq.numero_serie,
+              tipoDispositivo: eq.tipo_dispositivo,
+              estadoSemaforo: r?.estadoSemaforo || 'verde',
+              esManual: r?.esManual,
+              ultimoIngeniero: r?.ultimoIngeniero || '',
+              proximaFecha: r?.proximaFecha || '',
+            };
+          }),
+        { nombreMostrar: perfilUsuario.nombreMostrar, esAdmin }
+      );
     }
     setLoading(false);
   };
@@ -177,6 +205,7 @@ export default function EquiposCatalog({
   };
 
   const handleCambiarSemaforoDirecto = async (equipo: any, nuevoEstado: EstadoSemaforo) => {
+    if (!esAdmin) return;
     const clave = equipo.id || equipo.id_equipo || equipo.numero_serie || equipo.codigo_qr;
     establecerOverrideSemaforo(clave, nuevoEstado);
     await calcularResumenesParaEquipos(equipos);
@@ -198,8 +227,12 @@ export default function EquiposCatalog({
   };
 
   useEffect(() => {
+    // Un técnico no puede tener ajustes manuales: se descartan los que hubiera guardado antes.
+    if (!esAdmin) limpiarOverridesSemaforo();
     fetchEquipos();
     inicializarPermisosNotificacion();
+    // Directorio de ingenieros a partir de las cuentas registradas (sin datos fijos en el código)
+    cargarDirectorioDesdeServidor(session);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -548,6 +581,7 @@ export default function EquiposCatalog({
                           <span style={{ ...styles.miniDot, backgroundColor: semStyle.dot }} />
                           {semStyle.label}
                         </span>
+                        {esAdmin && (
                         <div style={{ display: 'flex', gap: '4px' }}>
                           {(['verde', 'amarillo', 'rojo'] as EstadoSemaforo[]).map((st) => {
                             const dotColor = st === 'verde' ? '#16a34a' : st === 'amarillo' ? '#ca8a04' : '#e11d48';
@@ -573,6 +607,7 @@ export default function EquiposCatalog({
                             );
                           })}
                         </div>
+                        )}
                       </div>
                     </div>
 
@@ -666,6 +701,7 @@ export default function EquiposCatalog({
           }}
           onSemaforoChange={() => calcularResumenesParaEquipos(equipos)}
           currentUserEmail={session.user.email}
+          puedeAjustarSemaforo={esAdmin}
         />
       )}
 

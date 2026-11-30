@@ -20,6 +20,7 @@ export const SmartModal: React.FC<SmartModalProps> = ({
   const [sectores, setSectores] = useState<number>(initialData?.sectoresReasignados ?? 0);
   const [tempDisco, setTempDisco] = useState<number>(initialData?.temperaturaDisco ?? 36);
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
   // Evaluación automática en vivo
   const evaluacion = evaluarSmart(
@@ -39,9 +40,16 @@ export const SmartModal: React.FC<SmartModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGuardando(true);
-    await onSave(evaluacion);
-    setGuardando(false);
-    onClose();
+    setErrorGuardado(null);
+    try {
+      await onSave(evaluacion);
+      onClose();
+    } catch (err: any) {
+      // Los datos quedan respaldados en el teléfono; el modal sigue abierto para reintentar.
+      setErrorGuardado(err?.message || 'No se pudo guardar en el servidor. Intenta de nuevo.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   const estadoColor = {
@@ -186,6 +194,11 @@ export const SmartModal: React.FC<SmartModalProps> = ({
             <p style={styles.diagText}>{evaluacion.diagnostico}</p>
           </div>
 
+          {errorGuardado && (
+            <p role="alert" style={{ color: '#b91c1c', fontSize: '12px', fontWeight: 600, margin: '0 0 8px' }}>
+              {errorGuardado}
+            </p>
+          )}
           <div style={styles.footer}>
             <button
               type="submit"

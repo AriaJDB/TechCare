@@ -138,7 +138,7 @@ export default function PerfilUsuarioModal({
                 type="text"
                 value={nombreMostrar}
                 onChange={(e) => setNombreMostrar(e.target.value)}
-                placeholder="Ej. Ing. Gabriel Flores"
+                placeholder="Ej. Ing. Nombre Apellido"
                 required
                 style={styles.input}
               />
@@ -151,7 +151,7 @@ export default function PerfilUsuarioModal({
                   type="text"
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Gabriel"
+                  placeholder="Nombre"
                   required
                   style={styles.input}
                 />
@@ -162,7 +162,7 @@ export default function PerfilUsuarioModal({
                   type="text"
                   value={apellidos}
                   onChange={(e) => setApellidos(e.target.value)}
-                  placeholder="Flores Argüello"
+                  placeholder="Apellidos"
                   style={styles.input}
                 />
               </div>
@@ -257,7 +257,7 @@ export default function PerfilUsuarioModal({
                 type="text"
                 value={nuevoIngNombre}
                 onChange={(e) => setNuevoIngNombre(e.target.value)}
-                placeholder="Nuevo ingeniero (ej. Ing. Roberto Díaz)"
+                placeholder="Nuevo ingeniero (ej. Ing. Nombre Apellido)"
                 style={{ ...styles.input, flex: 1 }}
               />
               <button

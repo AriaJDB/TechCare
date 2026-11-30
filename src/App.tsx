@@ -280,7 +280,7 @@ export default function App() {
                     </span>
                     <input
                       type="text"
-                      placeholder="Cinthia"
+                      placeholder="Nombre"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
                       required={!isLogin}
@@ -296,7 +296,7 @@ export default function App() {
                     </span>
                     <input
                       type="text"
-                      placeholder="López Álvarez"
+                      placeholder="Apellidos"
                       value={apellidos}
                       onChange={(e) => setApellidos(e.target.value)}
                       required={!isLogin}
@@ -315,7 +315,7 @@ export default function App() {
                 </span>
                 <input
                   type="email"
-                  placeholder="gbfloresarguello@gmail.com"
+                  placeholder="correo@empresa.com"
                   value={email}
                   onChange={(e) => {
                     const val = e.target.value;

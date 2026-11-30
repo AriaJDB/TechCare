@@ -19,7 +19,7 @@ Aplicación móvil y web progresiva desarrollada con **React + TypeScript + Vite
 5. **Módulo 5 · Bitácora Fotográfica de Evidencias (HU6):**
    * Captura y compresión automática de hasta 3 fotografías por orden de servicio (`antes`, `proceso`, `despues`) vinculadas al historial del activo.
 6. **Módulo 6 · Programación, Semáforo de Estado, Notificaciones y Causa Raíz (HU7 / HU8 / HU9):**
-   * Cálculo automático de próxima fecha de mantenimiento (3, 6 o 12 meses), semáforo visual (*Verde*, *Amarillo*, *Rojo*), aplicación del **Patrón de Diseño Observer** al cierre de órdenes, notificaciones en pantalla de bloqueo dirigidas al último ingeniero responsable y detección automática de **Fallas Recurrentes por Subsistema** (`>= 2` intervenciones correctivas).
+   * Cálculo automático de próxima fecha de mantenimiento (3, 6 o 12 meses), semáforo visual (*Verde*, *Amarillo*, *Rojo*), aplicación del **Patrón de Diseño Observer** al cierre de órdenes, avisos automáticos de mantenimiento vencido al abrir la app (se muestran en el teléfono del último ingeniero responsable y quedan registrados en el servidor) y detección automática de **Fallas Recurrentes por Subsistema** (`>= 2` intervenciones correctivas).
 
 ---
 
@@ -47,7 +47,7 @@ Aplicación móvil y web progresiva desarrollada con **React + TypeScript + Vite
 | :--- | :--- |
 | `npm install` | Instala las dependencias del proyecto. |
 | `npm run dev` | Inicia el servidor de desarrollo en `http://localhost:5173`. |
-| `npm run test:unit` | Ejecuta las 9 suites de pruebas unitarias y de integración con Jest (83 pruebas). |
+| `npm run test:unit` | Ejecuta las 10 suites de pruebas unitarias y de integración con Jest (97 pruebas). |
 | `npm run build` | Compila TypeScript y genera el bundle de producción en `dist/`. |
 | `npx cap sync android` | Sincroniza el build web y plugins nativos con el proyecto Android. |
 | `npx cap open android` | Abre el proyecto nativo en Android Studio para generar el APK. |

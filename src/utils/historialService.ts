@@ -4,6 +4,7 @@ import {
   obtenerSignedUrlSegura,
   type EvidenciaItem,
 } from '../services/evidenciasService';
+import { valorFiltroPostgrest } from './filtrosSupabase';
 import { calcularProximaFecha, calcularSemaforo, type CicloMeses, type EstadoSemaforo } from './mantenimiento';
 
 function getSupabase() {
@@ -30,6 +31,8 @@ export interface MantenimientoRecord {
   costo_estimado?: string;
   estado?: 'completado' | 'en_proceso' | 'pendiente';
   evidencias?: EvidenciaItem[];
+  /** false si el registro no se pudo guardar en el servidor y solo existe en este teléfono. */
+  sincronizado?: boolean;
 }
 
 export interface AlertaFallaRecurrente {
@@ -157,11 +160,21 @@ export async function getHistorialEquipo(equipo: {
   try {
     const sb = getSupabase();
     if (sb) {
-      const { data, error } = await sb
-        .from('mantenimiento')
-        .select('*')
-        .or(`id_equipo.eq.${idEquipo},codigo_qr.eq.${equipo.codigo_qr}`)
-        .order('fecha', { ascending: false });
+      // Filtro con valores entrecomillados y escapados; solo se incluyen los que existen
+      // (antes se buscaba literalmente "undefined" cuando faltaba el código QR).
+      const condiciones = [
+        idEquipo ? `id_equipo.eq.${valorFiltroPostgrest(String(idEquipo))}` : null,
+        equipo.codigo_qr ? `codigo_qr.eq.${valorFiltroPostgrest(equipo.codigo_qr)}` : null,
+      ].filter(Boolean);
+
+      const { data, error } =
+        condiciones.length > 0
+          ? await sb
+              .from('mantenimiento')
+              .select('*')
+              .or(condiciones.join(','))
+              .order('fecha', { ascending: false })
+          : { data: null, error: null };
 
       if (!error && data && data.length > 0) {
         records = data.map((item: any) => ({
@@ -334,11 +347,13 @@ export async function agregarMantenimiento(
     evidencias,
   };
 
-  // Intentar guardar en Supabase por si la tabla existe
-  try {
-    const sb = getSupabase();
-    if (sb) {
-      await sb.from('mantenimiento').insert([
+  // Guardar en Supabase. supabase-js no lanza excepciones: se revisa `error` para que un
+  // rechazo (RLS, red) no pase desapercibido. El registro queda marcado como pendiente.
+  const sb = getSupabase();
+  if (sb) {
+    let errorSync: string | null = null;
+    try {
+      const { error } = await sb.from('mantenimiento').insert([
         {
           id_equipo: record.id_equipo,
           codigo_qr: record.codigo_qr,
@@ -354,9 +369,14 @@ export async function agregarMantenimiento(
           estado: record.estado || 'completado',
         },
       ]);
+      if (error) errorSync = error.message || 'error desconocido';
+    } catch (err: any) {
+      errorSync = err?.message || 'sin conexión';
     }
-  } catch {
-    // Silencioso si la tabla no está en el backend de pruebas
+    record.sincronizado = errorSync === null;
+    if (errorSync) {
+      console.warn('[TechCare] Mantenimiento guardado solo en este teléfono:', errorSync);
+    }
   }
 
   // Guardar en almacenamiento local
@@ -523,6 +543,18 @@ export function obtenerOverrideSemaforo(claveEquipo: string): EstadoSemaforo | n
     return map[claveEquipo] || null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Elimina todos los ajustes manuales del semáforo guardados en este teléfono.
+ */
+export function limpiarOverridesSemaforo(): void {
+  for (const k of Object.keys(memoryOverrides)) delete memoryOverrides[k];
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(SEMAFORO_OVERRIDE_KEY);
+  } catch {
+    // Ignorar
   }
 }
 
