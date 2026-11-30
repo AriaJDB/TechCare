@@ -137,16 +137,18 @@ describe('Sprint 7 · Bitácora fotográfica de evidencias (HU6)', () => {
   // Tarea 2: Compresión y optimización de evidencias
   // --------------------------------------------------------------------------
   describe('Compresión y optimización técnica', () => {
-    it('comprime imágenes grandes reduciendo el peso final en KB', async () => {
+    it('sin Canvas disponible conserva la foto original y no falsea las métricas de peso', async () => {
+      // En Node (Jest) no existe Canvas: la compresión real solo ocurre en el navegador/APK.
       const imgPesada = new File([new ArrayBuffer(800 * 1024)], 'foto_alta_res.jpg', {
         type: 'image/jpeg',
       });
 
       const res = await comprimirImagen(imgPesada);
-      expect(res.comprimida).toBe(true);
+      expect(res.comprimida).toBe(false);
       expect(res.pesoOriginalKb).toBeGreaterThanOrEqual(800);
-      expect(res.pesoFinalKb).toBeLessThan(res.pesoOriginalKb);
-      expect(res.blob).toBeDefined();
+      expect(res.pesoFinalKb).toBe(res.pesoOriginalKb);
+      // Se sube el archivo original, nunca un blob de relleno
+      expect(res.blob).toBe(imgPesada);
     });
 
     it('preserva archivos menores a 512 KB sin compresión destructiva forzada', async () => {

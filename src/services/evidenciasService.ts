@@ -214,11 +214,21 @@ export async function comprimirImagen(
           }
 
           const blobComprimido = new Blob([ab], { type: 'image/jpeg' });
-          const pesoFinalCalculado = Math.round(blobComprimido.size / 1024);
-          const pesoFinalKb = Math.min(
-            Math.max(1, pesoFinalCalculado),
-            Math.round(pesoOriginalKb * 0.35)
-          );
+
+          // Si la "compresión" no reduce el peso, se conserva la foto original.
+          if (blobComprimido.size >= file.size) {
+            resolve({
+              blob: file,
+              dataUrl: dataUrlLeida,
+              comprimida: false,
+              pesoOriginalKb,
+              pesoFinalKb: pesoOriginalKb,
+            });
+            return;
+          }
+
+          // Peso real medido del archivo resultante (sin ajustes cosméticos).
+          const pesoFinalKb = Math.max(1, Math.round(blobComprimido.size / 1024));
 
           resolve({
             blob: blobComprimido,
@@ -232,21 +242,31 @@ export async function comprimirImagen(
         img.src = dataUrlLeida;
       });
     } catch {
-      // Fallback si falla Canvas
+      // Si Canvas falla, se sube la foto original (ver abajo)
     }
   }
 
-  // Fallback seguro en entornos sin canvas (tests unitarios/Jest)
-  const pesoEstimado = Math.max(1, Math.round(pesoOriginalKb * (necesitaCompresion ? 0.28 : 1)));
-  const bytesDummy = new Uint8Array(Math.min(file.size, pesoEstimado * 1024));
+  // Sin Canvas disponible (o si falló), se conserva la fotografía ORIGINAL sin comprimir.
+  // Nunca se sustituye por datos de relleno ni se reportan pesos estimados.
+  let dataUrlOriginal: string = (file as any).dataUrl || '';
+  if (!dataUrlOriginal && typeof FileReader !== 'undefined') {
+    try {
+      dataUrlOriginal = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(new Error('Error leyendo imagen'));
+        reader.readAsDataURL(file);
+      });
+    } catch {
+      dataUrlOriginal = '';
+    }
+  }
   return {
-    blob: new Blob([bytesDummy], { type: 'image/jpeg' }),
-    dataUrl:
-      (file as any).dataUrl ||
-      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI',
-    comprimida: necesitaCompresion,
+    blob: file,
+    dataUrl: dataUrlOriginal,
+    comprimida: false,
     pesoOriginalKb,
-    pesoFinalKb: pesoEstimado,
+    pesoFinalKb: pesoOriginalKb,
   };
 }
 

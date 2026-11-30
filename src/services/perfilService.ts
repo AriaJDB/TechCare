@@ -129,9 +129,25 @@ export function sincronizarIngenieroEnDirectorio(perfil: PerfilIngeniero): Perfi
 }
 
 /**
+ * Rol verificado por el servidor. Se lee de `app_metadata`, que solo puede modificar
+ * un administrador desde Supabase (service_role). Nunca se usa `user_metadata` para
+ * el rol porque el propio usuario puede editarlo con `auth.updateUser()`.
+ */
+export function obtenerRolVerificado(session?: any): RolUsuario {
+  return session?.user?.app_metadata?.rol === 'administrador' ? 'administrador' : 'tecnico';
+}
+
+/**
  * Construye o recupera el perfil del usuario autenticado.
+ * Si hay una sesión, el rol mostrado siempre es el verificado por el servidor.
  */
 export function obtenerPerfilUsuario(session?: any): PerfilIngeniero {
+  const perfil = construirPerfilUsuario(session);
+  if (!session?.user) return perfil;
+  return { ...perfil, rol: obtenerRolVerificado(session) };
+}
+
+function construirPerfilUsuario(session?: any): PerfilIngeniero {
   const user = session?.user;
   const email = (user?.email || '').toLowerCase().trim();
 
@@ -268,18 +284,20 @@ export async function actualizarPerfilUsuario(
             apellidos: perfilActualizado.apellidos,
             nombreMostrar: perfilActualizado.nombreMostrar,
             username: perfilActualizado.nombreMostrar,
-            rol: perfilActualizado.rol,
+            // El rol NO se envía: user_metadata es editable por el usuario y no debe
+            // usarse para autorización. El rol real vive en app_metadata (servidor).
             especialidad: perfilActualizado.especialidad,
           },
         });
       }
       if (typeof sb.from === 'function' && perfilActualizado.id) {
+        // Tampoco se envía `rol`: la base de datos lo protege con un trigger y solo
+        // un administrador puede cambiarlo.
         await sb.from('usuario').upsert([
           {
             id_usuario: perfilActualizado.id,
             nombre: perfilActualizado.nombreMostrar,
             correo: perfilActualizado.email,
-            rol: perfilActualizado.rol,
           },
         ]);
       }

@@ -1,3 +1,4 @@
+import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 import { supabase } from '../supabaseClient';
 import { calcularProximaFecha, type CicloMeses } from '../utils/mantenimiento';
 import { ordenServicioBus } from './ordenServicioObserver';
@@ -633,7 +634,7 @@ export async function cerrarOrdenServicio(
       subsistemaAtendido: subsistemaAtendido || 'General',
       diagnostico: diagnostico || 'Mantenimiento integral completado con éxito.',
       causaRaiz: causaRaiz || '',
-      tecnicoResponsable: tecnicoResponsable || 'Ing. Gabriel Flores',
+      tecnicoResponsable: tecnicoResponsable || TECNICO_NO_REGISTRADO,
     });
   } catch {
     // No bloquear el cierre si un observador secundario falla

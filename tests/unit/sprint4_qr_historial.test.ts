@@ -12,8 +12,33 @@ describe('Sprint 4 · Guía a código QR y trazabilidad técnica', () => {
   };
 
   describe('HU3 / TC04: Escanear un código QR válido', () => {
+    it('devuelve un historial vacío para un equipo sin mantenimientos (no inventa registros)', async () => {
+      const historial = await getHistorialEquipo({
+        id: 'test-equipo-sin-historial',
+        numero_serie: 'SN-SIN-HISTORIAL',
+        codigo_qr: 'TECHCARE-SN-SIN-HISTORIAL',
+      });
+
+      expect(Array.isArray(historial)).toBe(true);
+      expect(historial).toHaveLength(0);
+    });
+
     it('muestra la ficha técnica y obtiene el historial del equipo asociado', async () => {
-      // Arrange & Act
+      // Arrange
+      await agregarMantenimiento({
+        id_equipo: equipoPrueba.id,
+        numero_serie: equipoPrueba.numero_serie,
+        codigo_qr: equipoPrueba.codigo_qr,
+        fecha: '2026-08-01',
+        subsistema: 'Refrigeración / Térmico',
+        diagnostico: 'Limpieza de ventiladores',
+        tecnico: 'Ing. Prueba',
+        tipo_intervencion: 'preventiva',
+        ciclo_meses: 6,
+        estado: 'completado',
+      });
+
+      // Act
       const historial = await getHistorialEquipo(equipoPrueba);
 
       // Assert

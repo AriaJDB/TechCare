@@ -1,4 +1,5 @@
 import type { EstadoSemaforo } from '../utils/mantenimiento';
+import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 
 export interface NotificacionVencimientoPayload {
   id?: string;
@@ -254,7 +255,7 @@ function mostrarBannerNotificacionMovil(notificacion: NotificacionVencimientoPay
 export async function dispararNotificacionVencimiento(
   payload: NotificacionVencimientoPayload
 ): Promise<NotificacionVencimientoPayload> {
-  const ingeniero = (payload.ultimoIngeniero || 'Ing. Cinthia López').trim();
+  const ingeniero = (payload.ultimoIngeniero || TECNICO_NO_REGISTRADO).trim();
   const tipo = (payload.tipoDispositivo || 'Equipo').toUpperCase();
   const serie = payload.numeroSerie || 'SN-0000';
 

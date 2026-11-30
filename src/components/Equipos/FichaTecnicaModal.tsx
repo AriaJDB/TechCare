@@ -60,7 +60,7 @@ export default function FichaTecnicaModal({
   const [subsistema, setSubsistema] = useState('Refrigeración / Térmico');
   const [diagnostico, setDiagnostico] = useState('');
   const [causaRaiz, setCausaRaiz] = useState('');
-  const [tecnico, setTecnico] = useState(perfilActual.nombreMostrar || 'Ing. Gabriel Flores');
+  const [tecnico, setTecnico] = useState(perfilActual.nombreMostrar || '');
   const [tipoIntervencion, setTipoIntervencion] = useState<'preventiva' | 'correctiva'>('preventiva');
   const [cicloForm, setCicloForm] = useState<CicloMeses>(6);
   const [guardando, setGuardando] = useState(false);

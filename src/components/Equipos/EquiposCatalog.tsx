@@ -11,6 +11,7 @@ import {
   calcularResumenSemaforoEquipo,
   establecerOverrideSemaforo,
   type ResumenSemaforoEquipo,
+  TECNICO_NO_REGISTRADO,
 } from '../../utils/historialService';
 import { obtenerPerfilUsuario, type PerfilIngeniero } from '../../services/perfilService';
 import {
@@ -181,7 +182,7 @@ export default function EquiposCatalog({
     await calcularResumenesParaEquipos(equipos);
 
     const resumenActual = resumenMap[clave];
-    const ultimoIng = resumenActual?.ultimoIngeniero || perfilUsuario.nombreMostrar || 'Ing. Cinthia López';
+    const ultimoIng = resumenActual?.ultimoIngeniero || perfilUsuario.nombreMostrar || TECNICO_NO_REGISTRADO;
     const proxFecha = resumenActual?.proximaFecha || '2027-03-18';
 
     if (nuevoEstado === 'rojo') {
@@ -498,7 +499,7 @@ export default function EquiposCatalog({
                 const resumen = resumenMap[idVal];
                 const estadoSem: EstadoSemaforo = resumen?.estadoSemaforo || 'verde';
                 const proxFecha = resumen?.proximaFecha || '2027-03-18';
-                const ultimoIng = resumen?.ultimoIngeniero || 'Ing. Cinthia López';
+                const ultimoIng = resumen?.ultimoIngeniero || TECNICO_NO_REGISTRADO;
 
                 const semStyle = {
                   verde: {

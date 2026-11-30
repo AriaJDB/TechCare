@@ -13,6 +13,25 @@ import { supabase } from '../supabaseClient';
 
 const BIOMETRIC_USER_PREFIX = 'techcare_bio_user_';
 const LAST_BIOMETRIC_EMAIL_KEY = 'techcare_last_biometric_email';
+// Clave antigua donde versiones previas guardaban la contraseña en Base64 (inseguro).
+const LEGACY_PASSWORD_PREFIX = 'techcare_session_';
+
+/**
+ * Elimina cualquier contraseña que versiones anteriores hayan dejado en localStorage.
+ */
+export function purgarContrasenasLegadas(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const claves: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(LEGACY_PASSWORD_PREFIX)) claves.push(k);
+    }
+    claves.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Sin acceso a localStorage: nada que limpiar
+  }
+}
 
 export interface BiometricConfig {
   userId: string;
@@ -159,7 +178,10 @@ export async function enrollBiometric(
     }
   }
 
-  // Fallback para navegador web (desarrollo local)
+  // Fallback para navegador web (desarrollo local).
+  // En web NO se guarda la contraseña: el acceso rápido reutiliza la sesión persistida
+  // por Supabase. Si la sesión se cerró, se pide la contraseña de nuevo.
+  purgarContrasenasLegadas();
   try {
     const config: BiometricConfig = {
       userId: user.id,
@@ -169,9 +191,6 @@ export async function enrollBiometric(
     };
     localStorage.setItem(BIOMETRIC_USER_PREFIX + normalizedEmail, JSON.stringify(config));
     localStorage.setItem(LAST_BIOMETRIC_EMAIL_KEY, normalizedEmail);
-    if (passwordForQuickLogin) {
-      localStorage.setItem(`techcare_session_${normalizedEmail}`, btoa(passwordForQuickLogin));
-    }
     return { success: true };
   } catch {
     return { success: false, error: 'No se pudo almacenar la credencial biométrica.' };
@@ -276,25 +295,9 @@ export async function loginWithBiometric(requestedEmail?: string): Promise<{
     }
   }
 
-  // Web fallback (navegador)
+  // Web fallback (navegador): solo reutiliza una sesión de Supabase vigente.
+  purgarContrasenasLegadas();
   try {
-    const rawPass = localStorage.getItem(`techcare_session_${normalizedEmail}`);
-    if (rawPass) {
-      const password = atob(rawPass);
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
-
-      if (error) {
-        return { success: false, error: 'Contraseña incorrecta o sesión expirada.' };
-      }
-
-      if (data.session) {
-        return { success: true, email: normalizedEmail };
-      }
-    }
-
     const { data: sessionData } = await supabase.auth.getSession();
     if (sessionData?.session?.user?.email?.toLowerCase() === normalizedEmail) {
       return { success: true, email: normalizedEmail };
@@ -329,7 +332,7 @@ export async function disableBiometric(email?: string): Promise<void> {
 
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(BIOMETRIC_USER_PREFIX + targetEmail);
-      localStorage.removeItem(`techcare_session_${targetEmail}`);
+      localStorage.removeItem(`${LEGACY_PASSWORD_PREFIX}${targetEmail}`);
       if (localStorage.getItem(LAST_BIOMETRIC_EMAIL_KEY) === targetEmail) {
         localStorage.removeItem(LAST_BIOMETRIC_EMAIL_KEY);
       }

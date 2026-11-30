@@ -1,4 +1,9 @@
-import { obtenerBorradorEvidencias, obtenerEvidenciasPorEquipoLocal, type EvidenciaItem } from '../services/evidenciasService';
+import {
+  obtenerBorradorEvidencias,
+  obtenerEvidenciasPorEquipoLocal,
+  obtenerSignedUrlSegura,
+  type EvidenciaItem,
+} from '../services/evidenciasService';
 import { calcularProximaFecha, calcularSemaforo, type CicloMeses, type EstadoSemaforo } from './mantenimiento';
 
 function getSupabase() {
@@ -97,53 +102,8 @@ function obtenerSugerenciaPorSubsistema(subsistema: string): string {
   return SUGERENCIAS_SUBSISTEMA.sistema;
 }
 
-// Registros semilla de ejemplo para que los equipos tengan historial demostrativo de inmediato
-const SEED_HISTORIAL: Omit<MantenimientoRecord, 'id' | 'id_equipo' | 'numero_serie' | 'codigo_qr'>[] = [
-  {
-    fecha: '2026-09-18',
-    subsistema: 'Refrigeración / Térmico',
-    diagnostico:
-      'Mantenimiento preventivo semestral: limpieza interna de ventiladores, soplado de ductos térmicos y renovación de pasta térmica Arctic MX-4. Disminución de temperatura operativa en reposo de 58°C a 41°C.',
-    causa_raiz: 'Degradación natural de compuesto térmico por ciclo semestral de operación',
-    tecnico: 'Ing. Cinthia López',
-    tipo_intervencion: 'preventiva',
-    ciclo_meses: 6,
-    estado: 'completado',
-  },
-  {
-    fecha: '2026-06-10',
-    subsistema: 'Almacenamiento (SSD / Disco)',
-    diagnostico:
-      'Diagnóstico de rendimiento: comprobación de salud SMART al 98%, sectores limpios, prueba de lectura/escritura secuencial en 3200 MB/s. Optimización de partición y desfragmentación de TRIM.',
-    causa_raiz: 'Revisión periódica de salud NAND Flash sin anomalías físicas',
-    tecnico: 'Ing. Gabriel Flores',
-    tipo_intervencion: 'preventiva',
-    ciclo_meses: 6,
-    estado: 'completado',
-  },
-  {
-    fecha: '2026-03-05',
-    subsistema: 'Fuente de poder y Batería',
-    diagnostico:
-      'Calibración de celdas de batería y verificación de voltaje estable de adaptador de corriente a 19.5V. Estado de degradación de batería en 89% de capacidad nominal.',
-    causa_raiz: 'Descalibración de indicador de carga por ciclos continuos en CA',
-    tecnico: 'Ing. Edgar Alegría',
-    tipo_intervencion: 'preventiva',
-    ciclo_meses: 6,
-    estado: 'completado',
-  },
-  {
-    fecha: '2025-11-20',
-    subsistema: 'Sistema Operativo y Firmware',
-    diagnostico:
-      'Actualización preventiva de microcódigo UEFI BIOS v2.40, parches críticos de seguridad y depuración de controladores de red inalámbrica.',
-    causa_raiz: 'Versión de firmware desactualizada con latencia en gestión de energía ACPI',
-    tecnico: 'Ing. Ariadna Juárez',
-    tipo_intervencion: 'preventiva',
-    ciclo_meses: 6,
-    estado: 'completado',
-  },
-];
+/** Texto mostrado cuando un registro no tiene técnico; nunca se atribuye a una persona real. */
+export const TECNICO_NO_REGISTRADO = 'Técnico no registrado';
 
 const memoryRecords: MantenimientoRecord[] = [];
 const memoryOverrides: Record<string, EstadoSemaforo> = {};
@@ -154,7 +114,13 @@ function getLocalRecords(): MantenimientoRecord[] {
     if (typeof localStorage === 'undefined') return memoryRecords;
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return memoryRecords;
-    return JSON.parse(raw);
+    const parsed: MantenimientoRecord[] = JSON.parse(raw);
+    // Purga los registros de ejemplo ("seed-") que versiones anteriores guardaban como reales.
+    const reales = parsed.filter((r) => !String(r.id).startsWith('seed-'));
+    if (reales.length !== parsed.length) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(reales));
+    }
+    return reales;
   } catch {
     return memoryRecords;
   }
@@ -240,7 +206,7 @@ export async function getHistorialEquipo(equipo: {
                 subsistema: ord.subsistema_atendido || 'Mantenimiento Integral (Checklist)',
                 diagnostico: ord.diagnostico || 'Orden de servicio documentada con bitácora fotográfica.',
                 causa_raiz: ord.causa_raiz || '',
-                tecnico: ord.nombre_tecnico || 'Ing. Gabriel Flores',
+                tecnico: ord.nombre_tecnico || TECNICO_NO_REGISTRADO,
                 tipo_intervencion: ord.tipo_intervencion || 'preventiva',
                 ciclo_meses: (ord.ciclo_meses as CicloMeses) || 6,
                 proxima_fecha_mtto: ord.proxima_fecha_mtto,
@@ -270,20 +236,8 @@ export async function getHistorialEquipo(equipo: {
     }
   }
 
-  // Si no hay ningún registro histórico para este equipo, inicializar registros semilla coherentes
-  if (records.length === 0) {
-    const initialSeed: MantenimientoRecord[] = SEED_HISTORIAL.map((seed, idx) => ({
-      ...seed,
-      id: `seed-${equipo.numero_serie || 'eq'}-${idx}`,
-      id_equipo: idEquipo,
-      codigo_qr: equipo.codigo_qr,
-      numero_serie: equipo.numero_serie,
-    }));
-
-    const allLocal = getLocalRecords();
-    saveLocalRecords([...allLocal, ...initialSeed]);
-    records = initialSeed;
-  }
+  // Si no hay registros, se devuelve un historial vacío: nunca se inventan mantenimientos.
+  // La ficha técnica ya muestra "No hay mantenimientos previos registrados".
 
   // 3. Vincular evidencias fotográficas locales por equipo y orden
   if (idEquipo) {
@@ -306,10 +260,10 @@ export async function getHistorialEquipo(equipo: {
             id_equipo: idEquipo,
             codigo_qr: equipo.codigo_qr,
             numero_serie: equipo.numero_serie,
-            fecha: new Date().toISOString().substring(0, 10),
+            fecha: (evs[0]?.fecha_carga || new Date().toISOString()).substring(0, 10),
             subsistema: 'Servicio Técnico con Bitácora Fotográfica',
             diagnostico: `Orden de servicio respaldada con ${evs.length} fotografía(s) de evidencia (${evs.map((e) => e.etapa).join(', ')}).`,
-            tecnico: 'Ing. Cinthia López',
+            tecnico: TECNICO_NO_REGISTRADO,
             tipo_intervencion: 'preventiva',
             estado: 'completado',
             evidencias: evs,
@@ -327,6 +281,22 @@ export async function getHistorialEquipo(equipo: {
       }
     }
   }
+
+  // El bucket de evidencias es privado: se genera una URL firmada fresca para cada foto
+  // guardada en Storage (las URLs firmadas en caché caducan a la hora).
+  await Promise.all(
+    records.map(async (r) => {
+      if (!r.evidencias || r.evidencias.length === 0) return;
+      r.evidencias = await Promise.all(
+        r.evidencias.map(async (ev) => {
+          const ruta = ev.url_imagen || '';
+          if (!ruta || ruta.startsWith('data:') || ruta.startsWith('http')) return ev;
+          const firmada = await obtenerSignedUrlSegura(ruta);
+          return firmada && firmada !== ruta ? { ...ev, signed_url: firmada } : ev;
+        })
+      );
+    })
+  );
 
   // TC11: Orden cronológico inverso (el más reciente primero)
   return records.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
@@ -471,7 +441,7 @@ export function calcularMetricasFiabilidad(historial: MantenimientoRecord[]): Me
       preventivas: 0,
       correctivas: 0,
       indiceFiabilidad: 100,
-      ultimoIngeniero: 'Ing. Cinthia López',
+      ultimoIngeniero: TECNICO_NO_REGISTRADO,
       ultimaFechaServicio: null,
       subsistemaMasCritico: null,
       alertasRecurrentes: [],
@@ -500,7 +470,7 @@ export function calcularMetricasFiabilidad(historial: MantenimientoRecord[]): Me
     preventivas,
     correctivas,
     indiceFiabilidad,
-    ultimoIngeniero: ordenados[0]?.tecnico || 'Ing. Cinthia López',
+    ultimoIngeniero: ordenados[0]?.tecnico || TECNICO_NO_REGISTRADO,
     ultimaFechaServicio: ordenados[0]?.fecha || null,
     subsistemaMasCritico: alertasRecurrentes[0]?.subsistema || null,
     alertasRecurrentes,
@@ -595,8 +565,9 @@ export function calcularResumenSemaforoEquipo(
   );
 
   const ultimo = ordenados[0];
-  const ultimaFechaStr = ultimo?.fecha || '2026-09-18';
-  const ultimoIngeniero = ultimo?.tecnico || 'Ing. Cinthia López';
+  // Sin historial, el ciclo se cuenta desde hoy en lugar de usar una fecha inventada.
+  const ultimaFechaStr = ultimo?.fecha || hoy.toISOString().substring(0, 10);
+  const ultimoIngeniero = ultimo?.tecnico || TECNICO_NO_REGISTRADO;
   const cicloMeses = obtenerCicloEquipo(clave) || ultimo?.ciclo_meses || 6;
 
   let proximaDate: Date;

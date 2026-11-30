@@ -6,6 +6,7 @@ import {
   getEnrolledUser,
   enrollBiometric,
   loginWithBiometric,
+  purgarContrasenasLegadas,
 } from './services/biometricAuthService';
 
 const EyeIcon = ({ visible, size = 18, color = '#475569' }: { visible: boolean; size?: number; color?: string }) => {
@@ -115,6 +116,9 @@ export default function App() {
   };
 
   useEffect(() => {
+    // Borra contraseñas que versiones anteriores guardaron en localStorage.
+    purgarContrasenasLegadas();
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
     });

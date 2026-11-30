@@ -16,7 +16,7 @@ jest.mock('../../src/supabaseClient', () => ({
         error: null,
       }),
       getSession: jest.fn().mockResolvedValue({
-        data: { session: { access_token: 'fake-token' } },
+        data: { session: { access_token: 'fake-token', user: { id: 'u1', email: 'tecnico@techcare.mx' } } },
         error: null,
       }),
     },
@@ -88,6 +88,14 @@ describe('Autenticación Biométrica (Huella Dactilar)', () => {
       expect(enrolled?.email).toBe('tecnico@techcare.mx');
       expect(enrolled?.userId).toBe('user-uuid-1234');
     });
+
+    it('nunca guarda la contraseña en localStorage (ni en Base64)', async () => {
+      await enrollBiometric(
+        { id: 'user-uuid-1234', email: 'tecnico@techcare.mx' },
+        'ContraseñaSegura123!'
+      );
+      expect(localStorage.getItem('techcare_session_tecnico@techcare.mx')).toBeNull();
+    });
   });
 
   describe('loginWithBiometric', () => {
@@ -97,7 +105,7 @@ describe('Autenticación Biométrica (Huella Dactilar)', () => {
       expect(resultado.error).toContain('No hay ninguna huella dactilar');
     });
 
-    it('inicia sesión rápidamente con huella cuando está enrolada', async () => {
+    it('inicia sesión rápidamente con huella reutilizando la sesión vigente de Supabase', async () => {
       const usuario = {
         id: 'user-uuid-1234',
         email: 'tecnico@techcare.mx',

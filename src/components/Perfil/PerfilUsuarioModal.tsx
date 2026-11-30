@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   obtenerPerfilUsuario,
+  obtenerRolVerificado,
   actualizarPerfilUsuario,
   obtenerDirectorioIngenieros,
   sincronizarIngenieroEnDirectorio,
@@ -20,6 +21,8 @@ export default function PerfilUsuarioModal({
   onPerfilActualizado,
 }: PerfilUsuarioModalProps) {
   const inicial = obtenerPerfilUsuario(session);
+  // Solo un administrador verificado por el servidor puede cambiar roles.
+  const puedeCambiarRol = obtenerRolVerificado(session) === 'administrador';
 
   const [nombreMostrar, setNombreMostrar] = useState(inicial.nombreMostrar);
   const [nombre, setNombre] = useState(inicial.nombre);
@@ -171,7 +174,9 @@ export default function PerfilUsuarioModal({
                 <select
                   value={rol}
                   onChange={(e) => setRol(e.target.value as RolUsuario)}
-                  style={styles.input}
+                  disabled={!puedeCambiarRol}
+                  title={puedeCambiarRol ? undefined : 'El rol lo asigna un administrador de TI'}
+                  style={{ ...styles.input, ...(puedeCambiarRol ? {} : { opacity: 0.7, cursor: 'not-allowed' }) }}
                 >
                   <option value="tecnico">Técnico / Ingeniero de Soporte</option>
                   <option value="administrador">Administrador de TI</option>
@@ -225,7 +230,7 @@ export default function PerfilUsuarioModal({
                       setNombreMostrar(ing.nombreMostrar);
                       setNombre(ing.nombre);
                       setApellidos(ing.apellidos);
-                      setRol(ing.rol);
+                      if (puedeCambiarRol) setRol(ing.rol);
                       setEspecialidad(ing.especialidad);
                     }}
                     style={{
