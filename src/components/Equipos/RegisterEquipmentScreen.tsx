@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient';
 import QRCode from "react-qr-code";
 import { descargarEtiquetaQR, imprimirEtiquetaQR, MENSAJE_VENTANA_BLOQUEADA } from '../../utils/qrExporter';
 import { mensajeErrorSupabase } from '../../utils/errores';
+import { llaveEquipo } from '../../utils/equipo';
 
 export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equipoAEditar, onCancelEdit }: { session?: any, onEquipoAgregado?: () => void, equipoAEditar?: any, onCancelEdit?: () => void }) {
   const [error, setError] = useState("");
@@ -41,7 +42,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
           ram,
           almacenamiento
         })
-        .eq('id', equipoAEditar.id);
+        .eq(llaveEquipo(equipoAEditar).columna, llaveEquipo(equipoAEditar).valor);
 
       if (updateError) {
         setError(mensajeErrorSupabase(updateError, 'actualizar equipos'));

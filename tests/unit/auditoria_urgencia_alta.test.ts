@@ -116,16 +116,41 @@ describe('A5 · Avisos automáticos de mantenimiento vencido', () => {
     expect(res).toHaveLength(0);
   });
 
-  it('ignora equipos en verde/amarillo y estados ajustados a mano', async () => {
+  it('ignora equipos en verde o amarillo', async () => {
     const res = await revisarVencimientosYNotificar(
       [
         { ...vencido, idEquipo: 'eq-2', estadoSemaforo: 'verde' as const },
         { ...vencido, idEquipo: 'eq-3', estadoSemaforo: 'amarillo' as const },
-        { ...vencido, idEquipo: 'eq-4', esManual: true },
       ],
       { nombreMostrar: 'Admin', esAdmin: true }
     );
     expect(res).toHaveLength(0);
+  });
+
+  it('avisa del rojo marcado por un administrador (R-08: vive en el servidor)', async () => {
+    const res = await revisarVencimientosYNotificar([{ ...vencido, idEquipo: 'eq-4', esManual: true }], {
+      nombreMostrar: 'Ing. Ana Perez',
+      esAdmin: false,
+    });
+    expect(res).toHaveLength(1);
+  });
+
+  it('R-09: dirige el aviso por id de usuario, no por el nombre de la firma', async () => {
+    const conId = { ...vencido, idEquipo: 'eq-5', ultimoIdTecnico: 'uid-ana' };
+    // Otro técnico que escribió la misma firma no recibe el aviso
+    const impostor = await revisarVencimientosYNotificar([conId], {
+      idUsuario: 'uid-otro',
+      nombreMostrar: 'Ing. Ana Pérez',
+      esAdmin: false,
+    });
+    expect(impostor).toHaveLength(0);
+    // La responsable real sí, aunque haya cambiado su firma
+    const real = await revisarVencimientosYNotificar([conId], {
+      idUsuario: 'uid-ana',
+      nombreMostrar: 'Ana P.',
+      esAdmin: false,
+    });
+    expect(real).toHaveLength(1);
   });
 });
 

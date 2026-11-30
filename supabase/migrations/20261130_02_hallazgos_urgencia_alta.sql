@@ -25,7 +25,13 @@
 --       WHERE schemaname = 'public'
 --         AND tablename IN ('equipo', 'orden_servicio', 'mantenimiento');
 --
---   3. Para versionar también el esquema real de equipo y orden_servicio (A8), genera
+--   3. Confirma el nombre de la llave de equipo (R-04 de la segunda auditoría):
+--
+--      SELECT column_name FROM information_schema.columns
+--       WHERE table_schema = 'public' AND table_name = 'equipo' AND column_name IN ('id', 'id_equipo');
+--
+--      La migración se adapta a cualquiera de los dos nombres.
+--   4. Para versionar también el esquema real de equipo y orden_servicio (A8), genera
 --      un volcado con la CLI de Supabase y guárdalo en supabase/migrations/:
 --
 --      npx supabase login
@@ -151,7 +157,7 @@ GRANT SELECT ON public.directorio_ingenieros TO authenticated;
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.mantenimiento (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  id_equipo uuid REFERENCES public.equipo(id) ON DELETE CASCADE,
+  id_equipo uuid,
   codigo_qr text,
   numero_serie text,
   fecha date NOT NULL DEFAULT CURRENT_DATE,
@@ -165,6 +171,38 @@ CREATE TABLE IF NOT EXISTS public.mantenimiento (
   estado text DEFAULT 'completado',
   created_at timestamptz DEFAULT now()
 );
+
+-- Llave foránea hacia equipo según el nombre REAL de su llave primaria (id o id_equipo).
+-- Antes se asumía "id"; si la columna se llamaba distinto, toda la migración se revertía (R-04).
+DO $$
+DECLARE
+  v_pk text;
+BEGIN
+  SELECT a.attname INTO v_pk
+    FROM pg_index i
+    JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+   WHERE i.indrelid = 'public.equipo'::regclass
+     AND i.indisprimary
+   LIMIT 1;
+
+  IF v_pk IS NULL THEN
+    RAISE NOTICE 'equipo no tiene llave primaria: se omite la llave foránea de mantenimiento.';
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conrelid = 'public.mantenimiento'::regclass AND conname = 'fk_mantenimiento_equipo'
+  ) THEN
+    BEGIN
+      EXECUTE format(
+        'ALTER TABLE public.mantenimiento ADD CONSTRAINT fk_mantenimiento_equipo
+           FOREIGN KEY (id_equipo) REFERENCES public.equipo(%I) ON DELETE CASCADE NOT VALID',
+        v_pk
+      );
+    EXCEPTION WHEN OTHERS THEN
+      -- p. ej. tipos distintos si mantenimiento ya existía: no bloquea el resto de la migración
+      RAISE NOTICE 'No se creó la llave foránea de mantenimiento: %', SQLERRM;
+    END;
+  END IF;
+END $$;
 
 -- Quién capturó el registro (lo asigna el servidor, no la app)
 ALTER TABLE public.mantenimiento

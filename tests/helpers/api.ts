@@ -88,6 +88,21 @@ export async function sesion(rol: 'admin' | 'tecnico') {
 export const unico = (prefijo: string) =>
   `${prefijo}-${Date.now()}-${Math.floor(Math.random() * 10_000)}`;
 
+/**
+ * La llave primaria de equipo aparece como `id` en la app y las migraciones, y como
+ * `id_equipo` en pruebas anteriores (hallazgo R-04). Se detecta a partir de la fila.
+ */
+export function llaveEquipo(fila: Record<string, any>): { columna: 'id' | 'id_equipo'; valor: string } {
+  if (fila && fila.id !== undefined) return { columna: 'id', valor: fila.id };
+  return { columna: 'id_equipo', valor: fila.id_equipo };
+}
+
+/** Filtro PostgREST para una fila de equipo, p. ej. `id=eq.<uuid>`. */
+export function filtroEquipo(fila: Record<string, any>): string {
+  const { columna, valor } = llaveEquipo(fila);
+  return `${columna}=eq.${valor}`;
+}
+
 /** Cuerpo válido para POST /equipo (según el diccionario de datos). */
 export function nuevoEquipo(idUsuario: string, serie = unico('SN-TEST')) {
   return {

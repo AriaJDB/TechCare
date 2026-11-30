@@ -51,6 +51,8 @@ jobs:
       TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
       TEST_TECNICO_EMAIL: ${{ secrets.TEST_TECNICO_EMAIL }}
       TEST_TECNICO_PASSWORD: ${{ secrets.TEST_TECNICO_PASSWORD }}
+      # Variable del repositorio: ponla en 1 cuando staging tenga las migraciones de auditoría
+      TEST_SEGURIDAD_MIGRACIONES: ${{ vars.TEST_SEGURIDAD_MIGRACIONES }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

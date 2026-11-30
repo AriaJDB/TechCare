@@ -126,8 +126,8 @@ export function validarArchivoFoto(file?: File | Blob | null): ValidacionFotoRes
     };
   }
 
-  const tipo = ((file as any).type || '').toLowerCase().trim();
-  const nombre = ((file as any).name || '').toLowerCase().trim();
+  const tipo = (file.type || '').toLowerCase().trim();
+  const nombre = ((file as Partial<File>).name || '').toLowerCase().trim();
   const tieneExtPermitida = EXTENSIONES_PERMITIDAS.some((ext) => nombre.endsWith(ext));
 
   if (!MIME_PERMITIDOS.includes(tipo) || (!tieneExtPermitida && nombre.includes('.'))) {
@@ -259,7 +259,7 @@ export async function comprimirImagen(
 
   // Sin Canvas disponible (o si falló), se conserva la fotografía ORIGINAL sin comprimir.
   // Nunca se sustituye por datos de relleno ni se reportan pesos estimados.
-  let dataUrlOriginal: string = (file as any).dataUrl || '';
+  let dataUrlOriginal: string = (file as Blob & { dataUrl?: string }).dataUrl || '';
   if (!dataUrlOriginal && typeof FileReader !== 'undefined') {
     try {
       dataUrlOriginal = await new Promise<string>((resolve, reject) => {

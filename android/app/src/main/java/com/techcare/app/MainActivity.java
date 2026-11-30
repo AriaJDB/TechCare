@@ -28,11 +28,16 @@ import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_ID = "techcare_alertas_vencimiento";
+
+    // URL de la página cargada en el WebView. El puente nativo solo atiende a la propia app
+    // (hallazgo R-17): si el WebView llegara a mostrar un sitio externo, este no podría usarlo.
+    private volatile String urlActual = "";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -45,7 +50,28 @@ public class MainActivity extends BridgeActivity {
             if (webView != null) {
                 webView.addJavascriptInterface(new TechCareNativeBridge(), "TechCareNative");
             }
+            bridge.addWebViewListener(new WebViewListener() {
+                @Override
+                public void onPageStarted(WebView view) {
+                    urlActual = view.getUrl() != null ? view.getUrl() : "";
+                }
+
+                @Override
+                public void onPageLoaded(WebView view) {
+                    urlActual = view.getUrl() != null ? view.getUrl() : "";
+                }
+            });
         }
+    }
+
+    /** true solo si la página actual es la de la propia app (contenido local de Capacitor). */
+    private boolean origenPermitido() {
+        Bridge bridge = getBridge();
+        if (bridge == null) return false;
+        String local = bridge.getLocalUrl();
+        String app = bridge.getAppUrl();
+        String actual = urlActual;
+        return (local != null && actual.startsWith(local)) || (app != null && actual.startsWith(app));
     }
 
     private void createNotificationChannel() {
@@ -67,6 +93,7 @@ public class MainActivity extends BridgeActivity {
     public class TechCareNativeBridge {
         @JavascriptInterface
         public boolean saveLabelImage(String base64Data, String fileName) {
+            if (!origenPermitido()) return false;
             try {
                 if (base64Data == null || base64Data.isEmpty()) return false;
                 String cleanBase64 = base64Data;
@@ -122,6 +149,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void requestNotificationPermission() {
+            if (!origenPermitido()) return;
             if (Build.VERSION.SDK_INT >= 33) {
                 if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -136,6 +164,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean sendMaintenanceNotification(String title, String body, String serial) {
+            if (!origenPermitido()) return false;
             try {
                 createNotificationChannel();
                 requestNotificationPermission();

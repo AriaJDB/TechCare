@@ -6,6 +6,7 @@ import {
   type EvidenciaItem,
 } from '../services/evidenciasService';
 import { valorFiltroPostgrest } from './filtrosSupabase';
+import { llaveEquipo } from './equipo';
 import {
   calcularProximaFecha,
   calcularSemaforo,
@@ -14,13 +15,15 @@ import {
   type CicloMeses,
   type EstadoSemaforo,
 } from './mantenimiento';
-import { registrarFallo, mensajeDeError } from './errores';
+import { registrarFallo, mensajeDeError, mensajeErrorSupabase } from './errores';
 
 
 export interface MantenimientoRecord {
   id: string;
   id_orden?: string;
   id_equipo?: string;
+  /** Usuario (auth.uid) que hizo el servicio: identifica al responsable sin depender del nombre. */
+  id_tecnico?: string;
   codigo_qr?: string;
   numero_serie?: string;
   fecha: string; // ISO date 'YYYY-MM-DD'
@@ -65,6 +68,8 @@ export interface ResumenSemaforoEquipo {
   diasRestantes: number;
   cicloMeses: CicloMeses;
   ultimoIngeniero: string;
+  /** auth.uid del responsable del último servicio, si se conoce (avisos por id, R-09). */
+  ultimoIdTecnico?: string;
   ultimaFechaServicio: string;
 }
 
@@ -108,6 +113,20 @@ function obtenerSugerenciaPorSubsistema(subsistema: string): string {
   return SUGERENCIAS_SUBSISTEMA.sistema;
 }
 
+/**
+ * Clave que identifica un mismo servicio aunque llegue por dos vías (la orden y su
+ * registro de mantenimiento). Evita contar un servicio dos o tres veces (hallazgo R-01).
+ */
+export function claveServicio(r: Pick<MantenimientoRecord, 'id_orden' | 'fecha' | 'subsistema' | 'diagnostico'>): string {
+  if (r.id_orden) return `orden:${r.id_orden}`;
+  return `sin-orden:${r.fecha}|${(r.subsistema || '').trim().toLowerCase()}|${(r.diagnostico || '').trim().toLowerCase()}`;
+}
+
+/** true si el id corresponde a una orden real del servidor (UUID), no a un id temporal. */
+function esIdOrdenServidor(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
 /** Texto mostrado cuando un registro no tiene técnico; nunca se atribuye a una persona real. */
 export const TECNICO_NO_REGISTRADO = 'Técnico no registrado';
 
@@ -145,118 +164,160 @@ function saveLocalRecords(records: MantenimientoRecord[]): void {
   }
 }
 
-/**
- * Obtiene el historial de mantenimientos de un equipo dado.
- * Cumple con TC11 (HU9) y HU6 (Evidencias fotográficas):
- * "Se listan los mantenimientos en orden cronológico inverso con fecha, subsistema, diagnóstico, causa raíz, técnico y evidencias"
- */
-export async function getHistorialEquipo(equipo: {
+/** Fila de la tabla mantenimiento tal como la devuelve Supabase (incluye nombres heredados). */
+interface FilaMantenimiento {
+  id?: string;
+  id_orden?: string | null;
+  id_equipo?: string;
+  creado_por?: string | null;
+  codigo_qr?: string;
+  numero_serie?: string;
+  fecha?: string;
+  subsistema?: string;
+  sistema?: string;
+  diagnostico?: string;
+  descripcion?: string;
+  observaciones?: string;
+  causa_raiz?: string;
+  tecnico?: string;
+  nombre_tecnico?: string;
+  tipo_intervencion?: 'preventiva' | 'correctiva';
+  ciclo_meses?: number;
+  proxima_fecha_mtto?: string;
+  estado?: MantenimientoRecord['estado'];
+  evidencias?: EvidenciaItem[];
+}
+
+/** Fila de orden_servicio con sus evidencias embebidas. */
+interface FilaOrden {
+  id_orden: string;
+  id_equipo?: string;
+  id_tecnico?: string | null;
+  fecha_cierre?: string | null;
+  fecha_inicio?: string | null;
+  subsistema_atendido?: string;
+  diagnostico?: string;
+  causa_raiz?: string;
+  nombre_tecnico?: string;
+  tipo_intervencion?: 'preventiva' | 'correctiva';
+  ciclo_meses?: number;
+  proxima_fecha_mtto?: string;
+  cerrada?: boolean;
+  evidencia_fotografica?: EvidenciaItem[];
+}
+
+type EquipoRef = {
   id?: string;
   id_equipo?: string;
   numero_serie?: string;
   codigo_qr?: string;
-}): Promise<MantenimientoRecord[]> {
-  let records: MantenimientoRecord[] = [];
+};
+
+/** Clave por contenido: detecta el mismo servicio aunque uno de los registros no traiga id_orden. */
+function claveContenido(r: Pick<MantenimientoRecord, 'fecha' | 'subsistema' | 'diagnostico'>): string {
+  return `${r.fecha}|${(r.subsistema || '').trim().toLowerCase()}|${(r.diagnostico || '').trim().toLowerCase()}`;
+}
+
+function mapearFilaMantenimiento(item: FilaMantenimiento): MantenimientoRecord {
+  return {
+    id: item.id || `sup-${Math.random()}`,
+    id_orden: item.id_orden || undefined,
+    id_equipo: item.id_equipo,
+    id_tecnico: item.creado_por || undefined,
+    codigo_qr: item.codigo_qr,
+    numero_serie: item.numero_serie,
+    fecha: item.fecha ? item.fecha.substring(0, 10) : fechaLocalISO(),
+    subsistema: item.subsistema || item.sistema || 'General',
+    diagnostico: item.diagnostico || item.descripcion || item.observaciones || 'Mantenimiento registrado',
+    causa_raiz: item.causa_raiz || '',
+    tecnico: item.tecnico || item.nombre_tecnico || TECNICO_NO_REGISTRADO,
+    tipo_intervencion: item.tipo_intervencion || 'preventiva',
+    ciclo_meses: (item.ciclo_meses as CicloMeses) || 6,
+    proxima_fecha_mtto: item.proxima_fecha_mtto,
+    estado: item.estado || 'completado',
+    evidencias: item.evidencias || [],
+  };
+}
+
+function mapearOrden(ord: FilaOrden, equipo: EquipoRef, idEquipo: string): MantenimientoRecord {
+  const evs = Array.isArray(ord.evidencia_fotografica) ? ord.evidencia_fotografica : [];
+  return {
+    id: `ord-${ord.id_orden}`,
+    id_orden: ord.id_orden,
+    id_equipo: idEquipo,
+    id_tecnico: ord.id_tecnico || undefined,
+    codigo_qr: equipo.codigo_qr,
+    numero_serie: equipo.numero_serie,
+    fecha: fechaLocalISO(new Date(ord.fecha_cierre || ord.fecha_inicio || Date.now())),
+    subsistema: ord.subsistema_atendido || 'Mantenimiento Integral (Checklist)',
+    diagnostico: ord.diagnostico || 'Orden de servicio documentada con bitácora fotográfica.',
+    causa_raiz: ord.causa_raiz || '',
+    tecnico: ord.nombre_tecnico || TECNICO_NO_REGISTRADO,
+    tipo_intervencion: ord.tipo_intervencion || 'preventiva',
+    ciclo_meses: (ord.ciclo_meses as CicloMeses) || 6,
+    proxima_fecha_mtto: ord.proxima_fecha_mtto,
+    estado: ord.cerrada ? 'completado' : 'en_proceso',
+    evidencias: evs,
+  };
+}
+
+/**
+ * Une en un solo historial, sin duplicados, los registros de mantenimiento, las órdenes
+ * de servicio y lo guardado en el teléfono. Un mismo servicio solo cuenta una vez (R-01).
+ */
+async function construirHistorial(
+  equipo: EquipoRef,
+  filasMantenimiento: FilaMantenimiento[],
+  filasOrdenes: FilaOrden[],
+  opciones: { firmarEvidencias: boolean }
+): Promise<MantenimientoRecord[]> {
   const idEquipo = equipo.id || equipo.id_equipo;
+  const records: MantenimientoRecord[] = [];
+  const vistos = new Set<string>();
+  const agregar = (r: MantenimientoRecord): boolean => {
+    const claves = [claveContenido(r)];
+    if (r.id_orden) claves.push(`orden:${r.id_orden}`);
+    if (claves.some((k) => vistos.has(k))) return false;
+    claves.forEach((k) => vistos.add(k));
+    records.push(r);
+    return true;
+  };
 
-  // 1. Intentar consultar en Supabase
-  try {
-    const sb = getSupabase();
-    if (sb) {
-      // Filtro con valores entrecomillados y escapados; solo se incluyen los que existen
-      // (antes se buscaba literalmente "undefined" cuando faltaba el código QR).
-      const condiciones = [
-        idEquipo ? `id_equipo.eq.${valorFiltroPostgrest(String(idEquipo))}` : null,
-        equipo.codigo_qr ? `codigo_qr.eq.${valorFiltroPostgrest(equipo.codigo_qr)}` : null,
-      ].filter(Boolean);
+  // 1. Registros de mantenimiento del servidor (los más completos: causa raíz, técnico)
+  for (const fila of filasMantenimiento) agregar(mapearFilaMantenimiento(fila));
 
-      const { data, error } =
-        condiciones.length > 0
-          ? await sb
-              .from('mantenimiento')
-              .select('*')
-              .or(condiciones.join(','))
-              .order('fecha', { ascending: false })
-          : { data: null, error: null };
-
-      if (!error && data && data.length > 0) {
-        records = data.map((item: any) => ({
-          id: item.id || `sup-${Math.random()}`,
-          id_orden: item.id_orden,
-          id_equipo: item.id_equipo,
-          codigo_qr: item.codigo_qr,
-          numero_serie: item.numero_serie,
-          fecha: item.fecha ? item.fecha.substring(0, 10) : fechaLocalISO(),
-          subsistema: item.subsistema || item.sistema || 'General',
-          diagnostico: item.diagnostico || item.descripcion || item.observaciones || 'Mantenimiento registrado',
-          causa_raiz: item.causa_raiz || '',
-          tecnico: item.tecnico || item.nombre_tecnico || 'Técnico asignado',
-          tipo_intervencion: item.tipo_intervencion || 'preventiva',
-          ciclo_meses: (item.ciclo_meses as CicloMeses) || 6,
-          proxima_fecha_mtto: item.proxima_fecha_mtto,
-          estado: item.estado || 'completado',
-          evidencias: item.evidencias || [],
-        }));
-      }
-
-      // Consultar órdenes de servicio con sus evidencias fotográficas asociadas
-      if (idEquipo) {
-        const { data: ordenesData } = await sb
-          .from('orden_servicio')
-          .select('*, evidencia_fotografica(*)')
-          .eq('id_equipo', idEquipo)
-          .order('fecha_inicio', { ascending: false });
-
-        if (ordenesData && ordenesData.length > 0) {
-          for (const ord of ordenesData) {
-            const yaExiste = records.some((r) => r.id_orden === ord.id_orden);
-            const evs = Array.isArray(ord.evidencia_fotografica) ? ord.evidencia_fotografica : [];
-            if (!yaExiste && (ord.cerrada || evs.length > 0)) {
-              records.push({
-                id: `ord-${ord.id_orden}`,
-                id_orden: ord.id_orden,
-                id_equipo: idEquipo,
-                codigo_qr: equipo.codigo_qr,
-                numero_serie: equipo.numero_serie,
-                fecha: fechaLocalISO(new Date(ord.fecha_cierre || ord.fecha_inicio || Date.now())),
-                subsistema: ord.subsistema_atendido || 'Mantenimiento Integral (Checklist)',
-                diagnostico: ord.diagnostico || 'Orden de servicio documentada con bitácora fotográfica.',
-                causa_raiz: ord.causa_raiz || '',
-                tecnico: ord.nombre_tecnico || TECNICO_NO_REGISTRADO,
-                tipo_intervencion: ord.tipo_intervencion || 'preventiva',
-                ciclo_meses: (ord.ciclo_meses as CicloMeses) || 6,
-                proxima_fecha_mtto: ord.proxima_fecha_mtto,
-                estado: ord.cerrada ? 'completado' : 'en_proceso',
-                evidencias: evs,
-              });
-            }
-          }
-        }
+  // 2. Órdenes cerradas o con evidencias que aún no tengan su registro
+  for (const ord of filasOrdenes) {
+    const evs = Array.isArray(ord.evidencia_fotografica) ? ord.evidencia_fotografica : [];
+    if (!(ord.cerrada || evs.length > 0)) continue;
+    const registro = mapearOrden(ord, equipo, String(idEquipo));
+    if (!agregar(registro)) {
+      // Ya existía: se completan evidencias, técnico y orden desde la orden de servicio
+      const existente = records.find(
+        (r) => r.id_orden === ord.id_orden || claveContenido(r) === claveContenido(registro)
+      );
+      if (existente) {
+        if ((!existente.evidencias || existente.evidencias.length === 0) && evs.length > 0) existente.evidencias = evs;
+        if (!existente.id_tecnico) existente.id_tecnico = registro.id_tecnico;
+        if (!existente.id_orden) existente.id_orden = registro.id_orden;
       }
     }
-  } catch (err) {
-    // Si la tabla no existe en Supabase todavía, se continúa con el almacenamiento local
-    registrarFallo('historialService.saveLocalRecords', err);
   }
 
-  // 2. Cargar registros locales
-  const local = getLocalRecords().filter(
+  // 3. Registros guardados en el teléfono (p. ej. sin conexión)
+  const locales = getLocalRecords().filter(
     (r) =>
       (idEquipo && r.id_equipo === idEquipo) ||
       (equipo.codigo_qr && r.codigo_qr === equipo.codigo_qr) ||
       (equipo.numero_serie && r.numero_serie === equipo.numero_serie)
   );
-
-  for (const r of local) {
-    if (!records.some((rec) => rec.id === r.id || (r.id_orden && rec.id_orden === r.id_orden))) {
-      records.push(r);
-    }
+  for (const r of locales) {
+    if (!records.some((rec) => rec.id === r.id)) agregar({ ...r });
   }
 
   // Si no hay registros, se devuelve un historial vacío: nunca se inventan mantenimientos.
-  // La ficha técnica ya muestra "No hay mantenimientos previos registrados".
 
-  // 3. Vincular evidencias fotográficas locales por equipo y orden
+  // 4. Vincular evidencias fotográficas locales por equipo y orden
   if (idEquipo) {
     const evsEquipo = obtenerEvidenciasPorEquipoLocal(idEquipo);
     if (evsEquipo.length > 0) {
@@ -299,24 +360,128 @@ export async function getHistorialEquipo(equipo: {
     }
   }
 
-  // El bucket de evidencias es privado: se genera una URL firmada fresca para cada foto
-  // guardada en Storage (las URLs firmadas en caché caducan a la hora).
-  await Promise.all(
-    records.map(async (r) => {
-      if (!r.evidencias || r.evidencias.length === 0) return;
-      r.evidencias = await Promise.all(
-        r.evidencias.map(async (ev) => {
-          const ruta = ev.url_imagen || '';
-          if (!ruta || ruta.startsWith('data:') || ruta.startsWith('http')) return ev;
-          const firmada = await obtenerSignedUrlSegura(ruta);
-          return firmada && firmada !== ruta ? { ...ev, signed_url: firmada } : ev;
-        })
-      );
-    })
-  );
+  // 5. El bucket es privado: URL firmada fresca para cada foto, solo cuando se van a
+  //    mostrar (ficha técnica). El catálogo no las necesita (R-07).
+  if (opciones.firmarEvidencias) {
+    await Promise.all(
+      records.map(async (r) => {
+        if (!r.evidencias || r.evidencias.length === 0) return;
+        r.evidencias = await Promise.all(
+          r.evidencias.map(async (ev) => {
+            const ruta = ev.url_imagen || '';
+            if (!ruta || ruta.startsWith('data:') || ruta.startsWith('http')) return ev;
+            const firmada = await obtenerSignedUrlSegura(ruta);
+            return firmada && firmada !== ruta ? { ...ev, signed_url: firmada } : ev;
+          })
+        );
+      })
+    );
+  }
 
   // TC11: Orden cronológico inverso (el más reciente primero)
   return records.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+}
+
+/**
+ * Obtiene el historial de mantenimientos de un equipo dado.
+ * Cumple con TC11 (HU9) y HU6 (Evidencias fotográficas):
+ * "Se listan los mantenimientos en orden cronológico inverso con fecha, subsistema, diagnóstico, causa raíz, técnico y evidencias"
+ */
+export async function getHistorialEquipo(equipo: EquipoRef): Promise<MantenimientoRecord[]> {
+  const idEquipo = equipo.id || equipo.id_equipo;
+  let filasMantenimiento: FilaMantenimiento[] = [];
+  let filasOrdenes: FilaOrden[] = [];
+
+  try {
+    const sb = getSupabase();
+    if (sb) {
+      // Filtro con valores entrecomillados y escapados; solo se incluyen los que existen
+      const condiciones = [
+        idEquipo ? `id_equipo.eq.${valorFiltroPostgrest(String(idEquipo))}` : null,
+        equipo.codigo_qr ? `codigo_qr.eq.${valorFiltroPostgrest(equipo.codigo_qr)}` : null,
+      ].filter(Boolean);
+
+      if (condiciones.length > 0) {
+        const { data, error } = await sb
+          .from('mantenimiento')
+          .select('*')
+          .or(condiciones.join(','))
+          .order('fecha', { ascending: false });
+        if (!error && Array.isArray(data)) filasMantenimiento = data;
+      }
+
+      if (idEquipo) {
+        const { data: ordenesData } = await sb
+          .from('orden_servicio')
+          .select('*, evidencia_fotografica(*)')
+          .eq('id_equipo', idEquipo)
+          .order('fecha_inicio', { ascending: false });
+        if (Array.isArray(ordenesData)) filasOrdenes = ordenesData;
+      }
+    }
+  } catch (err) {
+    // Sin conexión o tabla inexistente: se continúa con el almacenamiento local
+    registrarFallo('historialService.getHistorialEquipo', err);
+  }
+
+  return construirHistorial(equipo, filasMantenimiento, filasOrdenes, { firmarEvidencias: true });
+}
+
+/**
+ * Historial de varios equipos con DOS consultas en total (antes eran dos por equipo, en
+ * secuencia, más una firma de URL por foto). Lo usa el catálogo para el semáforo (R-07).
+ * Devuelve un mapa por la misma clave que usa el catálogo (id, número de serie o QR).
+ */
+export async function getHistorialesEquipos(
+  equipos: EquipoRef[]
+): Promise<Record<string, MantenimientoRecord[]>> {
+  const ids = equipos.map((e) => e.id || e.id_equipo).filter((x): x is string => !!x);
+  const mantPorEquipo = new Map<string, FilaMantenimiento[]>();
+  const ordPorEquipo = new Map<string, FilaOrden[]>();
+  const agrupar = <T extends { id_equipo?: string }>(mapa: Map<string, T[]>, filas: T[]) => {
+    for (const f of filas) {
+      const arr = mapa.get(String(f.id_equipo)) || [];
+      arr.push(f);
+      mapa.set(String(f.id_equipo), arr);
+    }
+  };
+
+  try {
+    const sb = getSupabase();
+    if (sb && ids.length > 0) {
+      // Bloques de 100 ids para no exceder el largo de la URL
+      for (let i = 0; i < ids.length; i += 100) {
+        const bloque = ids.slice(i, i + 100);
+        const [mant, ords] = await Promise.all([
+          sb.from('mantenimiento').select('*').in('id_equipo', bloque).order('fecha', { ascending: false }),
+          sb
+            .from('orden_servicio')
+            .select('*, evidencia_fotografica(id_evidencia)')
+            .in('id_equipo', bloque)
+            .order('fecha_inicio', { ascending: false }),
+        ]);
+        if (!mant.error && Array.isArray(mant.data)) agrupar(mantPorEquipo, mant.data);
+        if (!ords.error && Array.isArray(ords.data)) agrupar(ordPorEquipo, ords.data);
+      }
+    }
+  } catch (err) {
+    registrarFallo('historialService.getHistorialesEquipos', err);
+  }
+
+  const resultado: Record<string, MantenimientoRecord[]> = {};
+  await Promise.all(
+    equipos.map(async (eq) => {
+      const clave = eq.id || eq.id_equipo || eq.numero_serie || eq.codigo_qr || '';
+      const idServidor = String(eq.id || eq.id_equipo || '');
+      resultado[clave] = await construirHistorial(
+        eq,
+        mantPorEquipo.get(idServidor) || [],
+        ordPorEquipo.get(idServidor) || [],
+        { firmarEvidencias: false }
+      );
+    })
+  );
+  return resultado;
 }
 
 /**
@@ -357,22 +522,32 @@ export async function agregarMantenimiento(
   if (sb) {
     let errorSync: string | null = null;
     try {
-      const { error } = await sb.from('mantenimiento').insert([
-        {
-          id_equipo: record.id_equipo,
-          codigo_qr: record.codigo_qr,
-          numero_serie: record.numero_serie,
-          fecha: record.fecha,
-          subsistema: record.subsistema,
-          diagnostico: record.diagnostico,
-          causa_raiz: record.causa_raiz || '',
-          tecnico: record.tecnico,
-          tipo_intervencion: record.tipo_intervencion || 'preventiva',
-          ciclo_meses: record.ciclo_meses,
-          proxima_fecha_mtto: record.proxima_fecha_mtto,
-          estado: record.estado || 'completado',
-        },
-      ]);
+      const fila: Record<string, unknown> = {
+        id_equipo: record.id_equipo,
+        codigo_qr: record.codigo_qr,
+        numero_serie: record.numero_serie,
+        fecha: record.fecha,
+        subsistema: record.subsistema,
+        diagnostico: record.diagnostico,
+        causa_raiz: record.causa_raiz || '',
+        tecnico: record.tecnico,
+        tipo_intervencion: record.tipo_intervencion || 'preventiva',
+        ciclo_meses: record.ciclo_meses,
+        proxima_fecha_mtto: record.proxima_fecha_mtto,
+        estado: record.estado || 'completado',
+      };
+      // Se guarda la orden de origen para no contar el mismo servicio dos veces (R-01)
+      if (record.id_orden && esIdOrdenServidor(record.id_orden)) {
+        fila.id_orden = record.id_orden;
+      }
+      let { error } = await sb.from('mantenimiento').insert([fila]);
+      // Base de datos sin la columna id_orden (migración 04 pendiente): se reintenta sin ella
+      if (error && error.code === 'PGRST204' && 'id_orden' in fila) {
+        delete fila.id_orden;
+        ({ error } = await sb.from('mantenimiento').insert([fila]));
+      }
+      // La orden ya tenía su registro: es un duplicado evitado, no un fallo
+      if (error && error.code === '23505') error = null;
       if (error) errorSync = mensajeDeError(error, 'error desconocido');
     } catch (err) {
       errorSync = mensajeDeError(err, 'sin conexión');
@@ -383,8 +558,8 @@ export async function agregarMantenimiento(
     }
   }
 
-  // Guardar en almacenamiento local
-  const current = getLocalRecords();
+  // Guardar en almacenamiento local (sin duplicar el registro de una misma orden)
+  const current = getLocalRecords().filter((r) => !(record.id_orden && r.id_orden === record.id_orden));
   saveLocalRecords([record, ...current]);
 
   return record;
@@ -408,8 +583,15 @@ export function analizarFallasRecurrentes(historial: MantenimientoRecord[]): Ale
     }
   >();
 
+  // Un mismo servicio cuenta una sola vez aunque llegue duplicado (R-01)
+  const unicos = new Map<string, MantenimientoRecord>();
+  for (const r of historial) {
+    const k = claveServicio(r);
+    if (!unicos.has(k)) unicos.set(k, r);
+  }
+
   // Ordenar del más reciente al más antiguo para tomar la fecha/técnico más reciente primero
-  const ordenados = [...historial].sort(
+  const ordenados = [...unicos.values()].sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
   );
 
@@ -593,8 +775,15 @@ export function establecerOverrideSemaforo(
 /**
  * Calcula el resumen completo de programación y semáforo para un equipo (HU7 y HU8).
  */
+/** Ajustes del administrador guardados en la fila de `equipo` (migración 04). */
+export interface AjustesEquipoServidor {
+  ciclo_meses?: number | null;
+  ciclo_actualizado_en?: string | null;
+  semaforo_manual?: EstadoSemaforo | null;
+}
+
 export function calcularResumenSemaforoEquipo(
-  equipo: { id?: string; id_equipo?: string; numero_serie?: string; codigo_qr?: string },
+  equipo: { id?: string; id_equipo?: string; numero_serie?: string; codigo_qr?: string } & AjustesEquipoServidor,
   historial: MantenimientoRecord[],
   hoy: Date = fechaCalendarioLocal()
 ): ResumenSemaforoEquipo {
@@ -607,7 +796,19 @@ export function calcularResumenSemaforoEquipo(
   // Sin historial, el ciclo se cuenta desde hoy en lugar de usar una fecha inventada.
   const ultimaFechaStr = ultimo?.fecha || hoy.toISOString().substring(0, 10);
   const ultimoIngeniero = ultimo?.tecnico || TECNICO_NO_REGISTRADO;
-  const cicloMeses = obtenerCicloEquipo(clave) || ultimo?.ciclo_meses || 6;
+
+  // Ajustes del servidor (R-08): si la fila del equipo trae las columnas de la migración 04,
+  // son la única fuente; si no, se usa el respaldo del teléfono (comportamiento anterior).
+  const ajustesEnServidor = 'semaforo_manual' in equipo || 'ciclo_meses' in equipo;
+  let cicloMeses: CicloMeses;
+  if (ajustesEnServidor) {
+    const cicloAdmin = [3, 6, 12].includes(Number(equipo.ciclo_meses)) ? (Number(equipo.ciclo_meses) as CicloMeses) : null;
+    const fechaAjuste = equipo.ciclo_actualizado_en ? fechaLocalISO(new Date(equipo.ciclo_actualizado_en)) : '';
+    // El cambio más reciente manda: el ciclo del administrador o el del último servicio
+    cicloMeses = cicloAdmin && (!ultimo || fechaAjuste >= ultimo.fecha) ? cicloAdmin : ultimo?.ciclo_meses || cicloAdmin || 6;
+  } else {
+    cicloMeses = obtenerCicloEquipo(clave) || ultimo?.ciclo_meses || 6;
+  }
 
   let proximaDate: Date;
   try {
@@ -628,7 +829,7 @@ export function calcularResumenSemaforoEquipo(
   const hoyUTC = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate());
   const diasRestantes = Math.round((objetivoUTC - hoyUTC) / 86_400_000);
 
-  const override = obtenerOverrideSemaforo(clave);
+  const override = ajustesEnServidor ? equipo.semaforo_manual || null : obtenerOverrideSemaforo(clave);
 
   return {
     estadoSemaforo: override || estadoCalculado,
@@ -637,6 +838,47 @@ export function calcularResumenSemaforoEquipo(
     diasRestantes,
     cicloMeses,
     ultimoIngeniero,
+    ultimoIdTecnico: ultimo?.id_tecnico,
     ultimaFechaServicio: ultimaFechaStr,
   };
+}
+
+/**
+ * Guarda en el servidor un ajuste del administrador (ciclo o semáforo manual) para que
+ * todos los teléfonos vean lo mismo (R-08). También se guarda en el teléfono como respaldo.
+ * Devuelve los valores aplicados en el servidor, o un mensaje de error.
+ */
+export async function guardarAjusteEquipo(
+  equipo: { id?: string; id_equipo?: string; numero_serie?: string; codigo_qr?: string },
+  cambios: { ciclo_meses?: CicloMeses; semaforo_manual?: EstadoSemaforo | null }
+): Promise<{ aplicados: AjustesEquipoServidor | null; error: string | null }> {
+  const clave = equipo.id || equipo.id_equipo || equipo.numero_serie || equipo.codigo_qr || 'default';
+  if (cambios.ciclo_meses) guardarCicloEquipo(clave, cambios.ciclo_meses);
+  if (cambios.semaforo_manual !== undefined) establecerOverrideSemaforo(clave, cambios.semaforo_manual);
+
+  const sb = getSupabase();
+  if (!sb) return { aplicados: null, error: null };
+
+  const fila: AjustesEquipoServidor = {};
+  if (cambios.ciclo_meses) {
+    fila.ciclo_meses = cambios.ciclo_meses;
+    fila.ciclo_actualizado_en = new Date().toISOString();
+  }
+  if (cambios.semaforo_manual !== undefined) fila.semaforo_manual = cambios.semaforo_manual;
+
+  const { columna, valor } = llaveEquipo(equipo);
+  try {
+    const { data, error } = await sb.from('equipo').update(fila).eq(columna, valor).select();
+    if (error) {
+      // Columnas inexistentes: la migración 04 no se ha aplicado; queda el respaldo local
+      if (error.code === 'PGRST204') return { aplicados: null, error: null };
+      return { aplicados: null, error: mensajeErrorSupabase(error, 'ajustar el semáforo') };
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return { aplicados: null, error: 'No tienes permiso para ajustar el semáforo de este equipo.' };
+    }
+    return { aplicados: fila, error: null };
+  } catch (err) {
+    return { aplicados: null, error: mensajeErrorSupabase(err, 'ajustar el semáforo') };
+  }
 }

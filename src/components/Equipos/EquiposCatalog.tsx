@@ -8,10 +8,11 @@ import PerfilUsuarioModal from '../Perfil/PerfilUsuarioModal';
 import { descargarEtiquetaQR, imprimirEtiquetaQR, MENSAJE_VENTANA_BLOQUEADA } from '../../utils/qrExporter';
 import { mensajeErrorSupabase } from '../../utils/errores';
 import ConfirmDialog from '../Comun/ConfirmDialog';
+import { llaveEquipo } from '../../utils/equipo';
 import {
-  getHistorialEquipo,
+  getHistorialesEquipos,
   calcularResumenSemaforoEquipo,
-  establecerOverrideSemaforo,
+  guardarAjusteEquipo,
   limpiarOverridesSemaforo,
   type ResumenSemaforoEquipo,
   TECNICO_NO_REGISTRADO,
@@ -24,7 +25,6 @@ import {
 } from '../../services/perfilService';
 import {
   inicializarPermisosNotificacion,
-  dispararNotificacionVencimiento,
   revisarVencimientosYNotificar,
 } from '../../services/notificationService';
 import type { EstadoSemaforo } from '../../utils/mantenimiento';
@@ -119,10 +119,11 @@ export default function EquiposCatalog({
 
   const calcularResumenesParaEquipos = async (listaEquipos: any[]) => {
     const nuevoMapa: Record<string, ResumenSemaforoEquipo> = {};
+    // Dos consultas para todo el catálogo, sin firmar fotos (R-07)
+    const historiales = await getHistorialesEquipos(listaEquipos);
     for (const eq of listaEquipos) {
       const clave = eq.id || eq.id_equipo || eq.numero_serie || eq.codigo_qr;
-      const hist = await getHistorialEquipo(eq);
-      nuevoMapa[clave] = calcularResumenSemaforoEquipo(eq, hist);
+      nuevoMapa[clave] = calcularResumenSemaforoEquipo(eq, historiales[clave] || []);
     }
     setResumenMap(nuevoMapa);
     return nuevoMapa;
@@ -141,20 +142,20 @@ export default function EquiposCatalog({
       // HU8: aviso automático de mantenimientos vencidos al último ingeniero responsable
       revisarVencimientosYNotificar(
         data
-          .filter((eq: any) => eq.id)
+          .filter((eq: any) => llaveEquipo(eq).valor)
           .map((eq: any) => {
-            const r = mapa[eq.id];
+            const r = mapa[eq.id || eq.id_equipo];
             return {
-              idEquipo: eq.id,
+              idEquipo: llaveEquipo(eq).valor,
               numeroSerie: eq.numero_serie,
               tipoDispositivo: eq.tipo_dispositivo,
               estadoSemaforo: r?.estadoSemaforo || 'verde',
-              esManual: r?.esManual,
               ultimoIngeniero: r?.ultimoIngeniero || '',
+              ultimoIdTecnico: r?.ultimoIdTecnico,
               proximaFecha: r?.proximaFecha || '',
             };
           }),
-        { nombreMostrar: perfilUsuario.nombreMostrar, esAdmin }
+        { idUsuario: session?.user?.id, nombreMostrar: perfilUsuario.nombreMostrar, esAdmin }
       );
     }
     setLoading(false);
@@ -171,8 +172,8 @@ export default function EquiposCatalog({
   const confirmarEliminacion = async () => {
     if (!equipoPorEliminar) return;
     setEliminando(true);
-    const id = equipoPorEliminar.id || equipoPorEliminar.id_equipo;
-    const { error } = await supabase.from('equipo').delete().eq('id', id);
+    const { columna, valor } = llaveEquipo(equipoPorEliminar);
+    const { error } = await supabase.from('equipo').delete().eq(columna, valor);
     setEliminando(false);
     setEquipoPorEliminar(null);
     if (error) {
@@ -222,25 +223,16 @@ export default function EquiposCatalog({
 
   const handleCambiarSemaforoDirecto = async (equipo: any, nuevoEstado: EstadoSemaforo) => {
     if (!esAdmin) return;
-    const clave = equipo.id || equipo.id_equipo || equipo.numero_serie || equipo.codigo_qr;
-    establecerOverrideSemaforo(clave, nuevoEstado);
-    await calcularResumenesParaEquipos(equipos);
-
-    const resumenActual = resumenMap[clave];
-    const ultimoIng = resumenActual?.ultimoIngeniero || perfilUsuario.nombreMostrar || TECNICO_NO_REGISTRADO;
-    const proxFecha = resumenActual?.proximaFecha || '2027-03-18';
-
-    if (nuevoEstado === 'rojo') {
-      await dispararNotificacionVencimiento({
-        idEquipo: clave,
-        numeroSerie: equipo.numero_serie || 'SN-EQUIPO',
-        tipoDispositivo: equipo.tipo_dispositivo || 'Equipo',
-        ultimoIngeniero: ultimoIng,
-        proximaFecha: proxFecha,
-        estadoSemaforo: 'rojo',
-      });
+    // Se guarda en el servidor para que todos los teléfonos vean el mismo estado (R-08).
+    // El aviso al ingeniero lo genera su propio teléfono al revisar vencimientos.
+    const { error } = await guardarAjusteEquipo(equipo, { semaforo_manual: nuevoEstado });
+    if (error) {
+      setAvisoCatalogo(error);
+      return;
     }
+    await fetchEquipos();
   };
+
 
   useEffect(() => {
     // Un técnico no puede tener ajustes manuales: se descartan los que hubiera guardado antes.
@@ -738,7 +730,7 @@ export default function EquiposCatalog({
               : undefined
           }
           onDelete={esAdmin ? (id) => handleDelete(id) : undefined}
-          onSemaforoChange={() => calcularResumenesParaEquipos(equipos)}
+          onSemaforoChange={() => fetchEquipos()}
           currentUserEmail={session.user.email}
           esAdmin={esAdmin}
         />

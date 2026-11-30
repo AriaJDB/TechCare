@@ -435,13 +435,16 @@ export interface EquipoVencimiento {
   numeroSerie?: string;
   tipoDispositivo?: string;
   estadoSemaforo: EstadoSemaforo;
+  /** Ajustado a mano. Solo un administrador puede hacerlo y se guarda en el servidor. */
   esManual?: boolean;
   ultimoIngeniero: string;
+  /** auth.uid del responsable del último servicio: si se conoce, el aviso se dirige por id (R-09). */
+  ultimoIdTecnico?: string;
   proximaFecha: string;
 }
 
 /**
- * Revisa los equipos con semáforo ROJO calculado (no ajustado a mano) y:
+ * Revisa los equipos con semáforo ROJO (calculado o marcado por un administrador) y:
  *  1. Registra el aviso en la tabla `notificacion_vencimiento`, dirigido al último
  *     ingeniero responsable, para que quede en el servidor aunque no esté conectado.
  *  2. Muestra la notificación en ESTE teléfono solo si el usuario actual es ese
@@ -451,21 +454,27 @@ export interface EquipoVencimiento {
  */
 export async function revisarVencimientosYNotificar(
   equipos: EquipoVencimiento[],
-  usuario: { nombreMostrar: string; esAdmin: boolean }
+  usuario: { idUsuario?: string; nombreMostrar: string; esAdmin: boolean }
 ): Promise<NotificacionVencimientoPayload[]> {
   const avisados = leerAvisados();
   const mostradas: NotificacionVencimientoPayload[] = [];
   const sb = obtenerClienteSupabase();
 
   for (const eq of equipos) {
-    if (eq.estadoSemaforo !== 'rojo' || eq.esManual) continue;
+    // Incluye el rojo marcado a mano: solo un administrador puede ponerlo y vive en el servidor
+    if (eq.estadoSemaforo !== 'rojo') continue;
 
     // Clave por equipo, vencimiento y usuario: si otro ingeniero usa este teléfono, también recibe el suyo.
     const clave = `${eq.idEquipo}|${eq.proximaFecha}|${normalizarNombre(usuario.nombreMostrar)}`;
     if (avisados.has(clave)) continue;
 
     const destinatario = eq.ultimoIngeniero || TECNICO_NO_REGISTRADO;
-    const esParaMi = usuario.esAdmin || normalizarNombre(destinatario) === normalizarNombre(usuario.nombreMostrar);
+    // Por id de usuario cuando se conoce; el nombre solo es respaldo para registros antiguos
+    const esParaMi =
+      usuario.esAdmin ||
+      (eq.ultimoIdTecnico && usuario.idUsuario
+        ? eq.ultimoIdTecnico === usuario.idUsuario
+        : normalizarNombre(destinatario) === normalizarNombre(usuario.nombreMostrar));
     const tipo = (eq.tipoDispositivo || 'Equipo').toUpperCase();
     const serie = eq.numeroSerie || 'SN-EQUIPO';
     const mensaje = `Atención ${destinatario}: el equipo ${tipo} con serie ${serie} tiene su mantenimiento vencido desde ${eq.proximaFecha}.`;

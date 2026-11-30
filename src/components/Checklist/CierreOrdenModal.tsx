@@ -3,7 +3,6 @@ import type { ChecklistItem, OrdenServicio } from '../../services/checklistServi
 import { TAREAS_INFO } from '../../services/checklistService';
 import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../../utils/mantenimiento';
 import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../services/perfilService';
-import { ordenServicioBus } from '../../services/ordenServicioObserver';
 import { mensajeDeError } from '../../utils/errores';
 import { styles } from './CierreOrdenModal.styles';
 
@@ -39,8 +38,6 @@ const CAUSAS_RAIZ_SUGERIDAS = [
 export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
   items,
   isCompleto,
-  equipo,
-  idOrden,
   onCerrarOrden,
   onClose,
   onSuccess,
@@ -81,24 +78,8 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
         tecnicoResponsable: tecnico,
       });
 
-      // Emitir evento al bus Observer por si el cierre fue en modo offline/local
-      if (equipo) {
-        await ordenServicioBus.emitirOrdenCerrada({
-          idOrden: idOrden || `ord-${Date.now()}`,
-          idEquipo: equipo.id || equipo.id_equipo || 'eq-local',
-          numeroSerie: equipo.numero_serie,
-          tipoDispositivo: equipo.tipo_dispositivo,
-          codigoQr: equipo.codigo_qr,
-          fechaCierre: fechaCalendarioLocal(),
-          cicloMeses: ciclo,
-          tipoIntervencion,
-          subsistemaAtendido: subsistema,
-          diagnostico,
-          causaRaiz,
-          tecnicoResponsable: tecnico,
-        });
-      }
-
+      // El evento del patrón Observer ya lo emite cerrarOrdenServicio(); emitirlo aquí otra
+      // vez duplicaba el mantenimiento en el historial (hallazgo R-01).
       onSuccess();
     } catch (err) {
       setErrorMsg(mensajeDeError(err, 'Error al cerrar la orden de servicio.'));

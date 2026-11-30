@@ -64,9 +64,11 @@ El rol se asigna en el servidor (`app_metadata.rol` de Supabase Auth); el usuari
       SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"rol": "administrador"}'::jsonb
     WHERE email IN ('admin@tu-dominio.com');
    ```
-2. Ejecuta en orden las migraciones de `supabase/migrations/` (primero en un proyecto de pruebas). Las de auditoría son `20261130_01`, `20261130_02` y `20261130_03`; cada una explica en su encabezado qué respaldar antes.
+2. Ejecuta en orden las migraciones de `supabase/migrations/` (primero en un proyecto de pruebas). Las de auditoría son `20261130_01` a `20261130_04`; cada una explica en su encabezado qué respaldar antes.
 3. Activa la extensión `pg_cron` para que el semáforo se recalcule cada día.
 4. Los administradores deben cerrar sesión y volver a entrar para que su sesión incluya el rol.
+5. Desactiva el registro público (Authentication > Sign In / Providers > *Allow new users to sign up*) y crea las cuentas desde Authentication > Users > *Add user*.
+6. Cuando staging tenga las migraciones, activa la suite de seguridad con la variable `TEST_SEGURIDAD_MIGRACIONES=1` (en `.env.test` y en *Settings > Variables* de GitHub).
 
 ### Comandos Disponibles
 
@@ -74,7 +76,7 @@ El rol se asigna en el servidor (`app_metadata.rol` de Supabase Auth); el usuari
 | :--- | :--- |
 | `npm install` | Instala las dependencias del proyecto. |
 | `npm run dev` | Inicia el servidor de desarrollo en `http://localhost:5173`. |
-| `npm run test:unit` | Ejecuta las 12 suites de pruebas unitarias con Jest (111 pruebas). |
+| `npm run test:unit` | Ejecuta las 13 suites de pruebas unitarias con Jest (123 pruebas). |
 | `npm run build` | Compila TypeScript y genera el bundle de producción en `dist/`. |
 | `npx cap sync android` | Sincroniza el build web y plugins nativos con el proyecto Android. |
 | `npx cap open android` | Abre el proyecto nativo en Android Studio para generar el APK. |

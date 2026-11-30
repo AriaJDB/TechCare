@@ -7,6 +7,8 @@ import {
   calcularMetricasFiabilidad,
   establecerOverrideSemaforo,
   guardarCicloEquipo,
+  guardarAjusteEquipo,
+  type AjustesEquipoServidor,
   type MantenimientoRecord,
 } from '../../utils/historialService';
 import { descargarEtiquetaQR } from '../../utils/qrExporter';
@@ -14,9 +16,9 @@ import { calcularProximaFecha, fechaLocalISO, type CicloMeses, type EstadoSemafo
 import { iniciarOrden } from '../../services/checklistService';
 import { ETAPAS_INFO, type EvidenciaItem } from '../../services/evidenciasService';
 import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../services/perfilService';
-import { dispararNotificacionVencimiento } from '../../services/notificationService';
 import ChecklistScreen from '../Checklist/ChecklistScreen';
 import { styles } from './FichaTecnicaModal.styles';
+import { mensajeDeError } from '../../utils/errores';
 
 interface FichaTecnicaProps {
   equipo: any;
@@ -70,9 +72,11 @@ export default function FichaTecnicaModal({
   const [guardando, setGuardando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState('');
   const [errorFormulario, setErrorFormulario] = useState('');
+  const [errorServicio, setErrorServicio] = useState('');
 
   // Estado reactivo para semáforo y ciclo
   const [tickSemaforo, setTickSemaforo] = useState(0);
+  const [ajustesServidor, setAjustesServidor] = useState<AjustesEquipoServidor>({});
 
   // Checklist de servicio
   const [idOrdenActiva, setIdOrdenActiva] = useState<string | null>(null);
@@ -110,38 +114,36 @@ export default function FichaTecnicaModal({
   };
 
   // Cálculo de Semáforo, Próxima Fecha (HU7/HU8) y Fiabilidad/Fallas Recurrentes (HU9)
-  const resumenSemaforo = calcularResumenSemaforoEquipo(equipo, historial);
+  const resumenSemaforo = calcularResumenSemaforoEquipo({ ...equipo, ...ajustesServidor }, historial);
   const metricas = calcularMetricasFiabilidad(historial);
   const estadoSemaforo = resumenSemaforo.estadoSemaforo;
   const fechaProximoMantenimiento = resumenSemaforo.proximaFecha;
   const ultimoIngeniero = resumenSemaforo.ultimoIngeniero;
 
-  const handleCambiarCicloEquipo = (nuevoCiclo: CicloMeses) => {
+  // Ajustes del administrador: se guardan en el servidor para que todos los teléfonos
+  // vean lo mismo (R-08). El aviso al ingeniero lo genera su teléfono al revisar vencimientos.
+  const aplicarAjuste = async (cambios: { ciclo_meses?: CicloMeses; semaforo_manual?: EstadoSemaforo | null }) => {
     if (!esAdmin) return;
-    guardarCicloEquipo(claveEquipo, nuevoCiclo);
-    setCicloForm(nuevoCiclo);
+    const { aplicados, error } = await guardarAjusteEquipo(equipo, cambios);
+    if (error) {
+      setMensajeExito(`⚠️ ${error}`);
+      setTimeout(() => setMensajeExito(''), 5000);
+      return;
+    }
+    if (aplicados) setAjustesServidor((prev) => ({ ...prev, ...aplicados }));
     setTickSemaforo((t) => t + 1);
     if (onSemaforoChange) onSemaforoChange();
   };
 
-  const handleCambiarSemaforo = async (nuevoEstado: EstadoSemaforo) => {
-    if (!esAdmin) return;
-    establecerOverrideSemaforo(claveEquipo, nuevoEstado);
-    setTickSemaforo((t) => t + 1);
-    if (onSemaforoChange) onSemaforoChange();
+  const handleCambiarCicloEquipo = async (nuevoCiclo: CicloMeses) => {
+    setCicloForm(nuevoCiclo);
+    await aplicarAjuste({ ciclo_meses: nuevoCiclo });
+  };
 
+  const handleCambiarSemaforo = async (nuevoEstado: EstadoSemaforo) => {
+    await aplicarAjuste({ semaforo_manual: nuevoEstado });
     if (nuevoEstado === 'rojo') {
-      await dispararNotificacionVencimiento({
-        idEquipo: claveEquipo,
-        numeroSerie: equipo.numero_serie || 'SN-EQUIPO',
-        tipoDispositivo: equipo.tipo_dispositivo || 'Equipo',
-        ultimoIngeniero,
-        proximaFecha: fechaProximoMantenimiento,
-        estadoSemaforo: 'rojo',
-      });
-      setMensajeExito(
-        `🔔 Notificación enviada al teléfono para ${ultimoIngeniero} (Equipo ${equipo.numero_serie} en ROJO).`
-      );
+      setMensajeExito(`Semáforo en ROJO. ${ultimoIngeniero} recibirá el aviso al abrir la app.`);
       setTimeout(() => setMensajeExito(''), 4500);
     }
   };
@@ -219,14 +221,15 @@ export default function FichaTecnicaModal({
   const handleIniciarServicio = async () => {
     try {
       setIniciandoServicio(true);
-      const idEq = equipo.id_equipo || equipo.id;
+      setErrorServicio('');
+      const idEq = equipo.id || equipo.id_equipo;
       const orden = await iniciarOrden(idEq);
       setIdOrdenActiva(orden.id_orden);
       setShowChecklist(true);
-    } catch {
-      const fallbackId = `orden-local-${equipo.id || equipo.numero_serie || Date.now()}`;
-      setIdOrdenActiva(fallbackId);
-      setShowChecklist(true);
+    } catch (err) {
+      // Antes se abría una "orden local" que nunca se guardaba en el servidor (R-05).
+      // Ahora se muestra el motivo real y el técnico puede reintentar.
+      setErrorServicio(mensajeDeError(err, 'No se pudo iniciar la orden de servicio. Revisa tu conexión e intenta de nuevo.'));
     } finally {
       setIniciandoServicio(false);
     }
@@ -483,6 +486,11 @@ export default function FichaTecnicaModal({
               <p style={styles.serviceSectionSub}>
                 Inicia la orden de servicio o reanuda el checklist de inspección técnica (limpieza, ventiladores, pasta térmica, puertos, temperatura, diagnóstico S.M.A.R.T. y fotografías de evidencia). Al cerrar la orden, el patrón Observer actualizará automáticamente la próxima fecha de mantenimiento, el semáforo y el análisis de causas raíz.
               </p>
+              {errorServicio && (
+                <p role="alert" style={{ color: '#b91c1c', fontSize: '12.5px', fontWeight: 700, margin: '0 0 10px' }}>
+                  {errorServicio}
+                </p>
+              )}
               <button onClick={handleIniciarServicio} disabled={iniciandoServicio} style={styles.iniciarServicioBtn}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />

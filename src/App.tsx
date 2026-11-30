@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import EquiposCatalog from './components/Equipos/EquiposCatalog';
+import ConfirmDialog from './components/Comun/ConfirmDialog';
+import { contarPendientesSinSincronizar, limpiarDatosLocales } from './services/sesionLocal';
 import {
   isBiometricEnrolled,
   getEnrolledUser,
@@ -85,6 +87,7 @@ export default function App() {
   const [autoEnrollBiometric, setAutoEnrollBiometric] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [pendientesAlSalir, setPendientesAlSalir] = useState<number | null>(null);
 
   const handleNativeBiometricLogin = async (targetEmailParam?: string) => {
     setErrorMessage('');
@@ -179,7 +182,7 @@ export default function App() {
           }
         }
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data: registro, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -191,7 +194,16 @@ export default function App() {
         });
 
         if (error) {
-          setErrorMessage(error.message);
+          // Registro cerrado en Supabase (R-03): las cuentas las crea un administrador
+          if (/signups? not allowed|signup is disabled/i.test(error.message)) {
+            setErrorMessage('El registro está cerrado. Pide a un administrador de TI que cree tu cuenta.');
+          } else {
+            setErrorMessage(error.message);
+          }
+        } else if (!registro?.session) {
+          // Con confirmación de correo activada, la cuenta no se puede usar hasta confirmarla
+          setSuccessMessage('Te enviamos un correo para confirmar tu cuenta. Ábrelo y después inicia sesión.');
+          setIsLogin(true);
         } else {
           setSuccessMessage('¡Registro exitoso! Ya puedes iniciar sesión.');
           setIsLogin(true);
@@ -204,8 +216,23 @@ export default function App() {
     }
   };
 
-  const handleLogout = async () => {
+  // Cierre de sesión: se borran los datos de TechCare del teléfono (R-06). Si hay registros
+  // que no llegaron al servidor, se pide confirmación porque se perderían.
+  const cerrarSesionDefinitivo = async () => {
+    setPendientesAlSalir(null);
     await supabase.auth.signOut();
+    limpiarDatosLocales();
+    // Recarga para vaciar también las copias en memoria de esta sesión
+    if (typeof window !== 'undefined') window.location.reload();
+  };
+
+  const handleLogout = async () => {
+    const pendientes = contarPendientesSinSincronizar();
+    if (pendientes > 0) {
+      setPendientesAlSalir(pendientes);
+      return;
+    }
+    await cerrarSesionDefinitivo();
   };
 
   if (session) {
@@ -216,6 +243,17 @@ export default function App() {
         <div style={styles.blobBottomRight} />
         <div style={styles.innerScreenCatalog}>
           <EquiposCatalog session={session} onLogout={handleLogout} />
+          {pendientesAlSalir !== null && (
+            <ConfirmDialog
+              titulo="Hay registros sin sincronizar"
+              mensaje={`${pendientesAlSalir} ${pendientesAlSalir === 1 ? 'mantenimiento no se ha enviado' : 'mantenimientos no se han enviado'} al servidor y solo están en este teléfono. Si cierras sesión se perderán. Conéctate a internet y vuelve a registrarlos antes de salir.`}
+              textoConfirmar="Cerrar sesión de todos modos"
+              textoCancelar="Volver"
+              peligroso
+              onConfirmar={cerrarSesionDefinitivo}
+              onCancelar={() => setPendientesAlSalir(null)}
+            />
+          )}
         </div>
       </div>
     );

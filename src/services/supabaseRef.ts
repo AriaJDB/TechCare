@@ -7,12 +7,14 @@
  * Los servicios no importan `supabaseClient.ts` directamente porque usa `import.meta.env`,
  * que no existe en Jest.
  */
-let cliente: any = null;
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+let cliente: SupabaseClient | null = null;
 
 export function registrarClienteSupabase(nuevoCliente: unknown): void {
-  cliente = nuevoCliente;
+  cliente = nuevoCliente as SupabaseClient;
 }
 
-export function obtenerClienteSupabase(): any {
+export function obtenerClienteSupabase(): SupabaseClient | null {
   return cliente;
 }

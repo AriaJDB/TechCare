@@ -1,9 +1,9 @@
-import { hasApiEnv, nuevoEquipo, rest, sesion, unico } from '../helpers/api';
+import { filtroEquipo, hasApiEnv, nuevoEquipo, rest, sesion, unico } from '../helpers/api';
 
 const describeApi = hasApiEnv ? describe : describe.skip;
 
 describeApi('API REST · Equipos (HU2, HU3)', () => {
-  const idsCreados: string[] = [];
+  const creados: Record<string, any>[] = [];
   let admin: Awaited<ReturnType<typeof sesion>>;
   let tecnico: Awaited<ReturnType<typeof sesion>>;
 
@@ -13,8 +13,8 @@ describeApi('API REST · Equipos (HU2, HU3)', () => {
   });
 
   afterAll(async () => {
-    for (const id of idsCreados) {
-      await rest(`equipo?id_equipo=eq.${id}`, admin.token, {
+    for (const fila of creados) {
+      await rest(`equipo?${filtroEquipo(fila)}`, admin.token, {
         method: 'DELETE',
       });
     }
@@ -28,7 +28,7 @@ describeApi('API REST · Equipos (HU2, HU3)', () => {
       method: 'POST',
       body: JSON.stringify(nuevoEquipo(admin.userId, serie)),
     });
-    idsCreados.push(primero.body[0].id_equipo);
+    creados.push(primero.body[0]);
     const duplicado = {
       ...nuevoEquipo(admin.userId, serie),
       codigo_qr: unico('QR'),

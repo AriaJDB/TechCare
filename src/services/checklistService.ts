@@ -2,7 +2,7 @@ import { TECNICO_NO_REGISTRADO } from '../utils/historialService';
 import { supabase } from '../supabaseClient';
 import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../utils/mantenimiento';
 import { ordenServicioBus } from './ordenServicioObserver';
-import { registrarFallo, mensajeDeError } from '../utils/errores';
+import { registrarFallo, mensajeDeError, mensajeErrorSupabase } from '../utils/errores';
 
 export type TareaChecklist =
   | 'limpieza'
@@ -360,17 +360,30 @@ export function obtenerTelemetriaLocal<T>(idOrden: string, tipo: string): T | nu
  * Inicia una orden de servicio para un equipo dado.
  * Si ya existe una orden abierta, la reanuda asegurando las 6 tareas del checklist.
  */
+/**
+ * Una orden abierta solo la puede trabajar su técnico (o un administrador): las políticas
+ * del servidor rechazarían cada cambio. Se avisa desde el inicio en lugar de dejar al
+ * técnico en una orden donde nada se guarda (R-05).
+ */
+function validarOrdenPropia(orden: OrdenServicio, tecnicoId: string, esAdmin: boolean): void {
+  const dueno = orden.id_tecnico;
+  if (esAdmin || !dueno || dueno === tecnicoId) return;
+  const nombre = (orden as OrdenServicio & { nombre_tecnico?: string }).nombre_tecnico;
+  throw new Error(
+    `Este equipo ya tiene una orden de servicio abierta${nombre ? ` a nombre de ${nombre}` : ' de otro técnico'}. ` +
+      'Pide que la cierre o que un administrador de TI la reasigne.'
+  );
+}
+
 export async function iniciarOrden(
   idEquipo: string,
   idTecnico?: string,
   cicloMeses = 6,
   tipoIntervencion: 'preventiva' | 'correctiva' = 'preventiva'
 ): Promise<OrdenServicio> {
-  let tecnicoId = idTecnico;
-  if (!tecnicoId) {
-    const { data: authData } = await supabase.auth.getUser();
-    tecnicoId = authData.user?.id;
-  }
+  const { data: authData } = await supabase.auth.getUser();
+  const tecnicoId = idTecnico || authData.user?.id;
+  const esAdmin = authData.user?.app_metadata?.rol === 'administrador';
 
   if (!tecnicoId) {
     throw new Error('Sesión de usuario no válida para iniciar la orden.');
@@ -387,6 +400,7 @@ export async function iniciarOrden(
 
   if (!errorBusqueda && ordenesAbiertas && ordenesAbiertas.length > 0) {
     const ordenExistente = ordenesAbiertas[0] as OrdenServicio;
+    validarOrdenPropia(ordenExistente, tecnicoId, esAdmin);
     await asegurarItemsCompletos(ordenExistente.id_orden);
     return ordenExistente;
   }
@@ -419,9 +433,14 @@ export async function iniciarOrden(
         .limit(1);
       if (abierta && abierta.length > 0) {
         const ordenExistente = abierta[0] as OrdenServicio;
+        validarOrdenPropia(ordenExistente, tecnicoId, esAdmin);
         await asegurarItemsCompletos(ordenExistente.id_orden);
         return ordenExistente;
       }
+    }
+    // Sin permiso se explica el motivo; cualquier otro fallo conserva el mensaje genérico
+    if ((errorCreacion as any)?.code === '42501') {
+      throw new Error(mensajeErrorSupabase(errorCreacion, 'iniciar órdenes de servicio'));
     }
     throw new Error('No se pudo crear la orden de servicio. Intente nuevamente.');
   }

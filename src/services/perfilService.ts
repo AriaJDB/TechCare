@@ -93,9 +93,11 @@ export async function cargarDirectorioDesdeServidor(session?: any): Promise<Perf
   const sb = getSupabase();
   if (sb && typeof sb.from === 'function') {
     try {
-      const { data, error } = await sb
-        .from('directorio_ingenieros')
-        .select('id_usuario, nombre, especialidad');
+      // Función del servidor (migración 04, R-16); si aún no existe, se usa la vista anterior
+      let { data, error } = await sb.rpc('directorio_ingenieros');
+      if (error) {
+        ({ data, error } = await sb.from('directorio_ingenieros').select('id_usuario, nombre, especialidad'));
+      }
       if (!error && Array.isArray(data)) {
         for (const fila of data) {
           if (!fila?.id_usuario || !fila?.nombre) continue;

@@ -1,7 +1,7 @@
 /**
  * Pruebas de las correcciones de prioridad MEDIA de la auditoría de TI (M1, M2, M4, M5).
  */
-const ordenAbierta = { id_orden: 'orden-existente', id_equipo: 'eq-1', cerrada: false };
+const ordenAbierta: Record<string, unknown> = { id_orden: 'orden-existente', id_equipo: 'eq-1', cerrada: false };
 const estado = { abiertasPrimeraConsulta: [] as any[], errorInsert: null as any };
 
 jest.mock('../../src/supabaseClient', () => {
@@ -57,6 +57,17 @@ describe('M1 · Una sola orden abierta por equipo', () => {
 
     const orden = await iniciarOrden('eq-1');
     expect(orden.id_orden).toBe('orden-existente');
+  });
+
+  it('R-05: no entrega la orden abierta de otro técnico; explica el motivo', async () => {
+    // La orden abierta pertenece a otro técnico (el usuario simulado es tecnico-2)
+    ordenAbierta.id_tecnico = 'tecnico-1';
+    ordenAbierta.nombre_tecnico = 'Ing. Prueba Uno';
+    estado.errorInsert = null;
+
+    await expect(iniciarOrden('eq-1')).rejects.toThrow(
+      'Este equipo ya tiene una orden de servicio abierta a nombre de Ing. Prueba Uno'
+    );
   });
 });
 

@@ -1,4 +1,4 @@
-import { hasApiEnv, nuevoEquipo, rest, sesion } from '../helpers/api';
+import { filtroEquipo, hasApiEnv, llaveEquipo, nuevoEquipo, rest, sesion } from '../helpers/api';
 
 const describeApi = hasApiEnv ? describe : describe.skip;
 
@@ -6,6 +6,7 @@ describeApi('API REST · Órdenes de servicio y checklist (HU4, HU5)', () => {
   let admin: Awaited<ReturnType<typeof sesion>>;
   let tecnico: Awaited<ReturnType<typeof sesion>>;
   let idEquipo = '';
+  let filaEquipo: Record<string, any> = {};
   let idOrden = '';
   let idItemVentiladores = '';
 
@@ -17,7 +18,8 @@ describeApi('API REST · Órdenes de servicio y checklist (HU4, HU5)', () => {
       method: 'POST',
       body: JSON.stringify(nuevoEquipo(admin.userId)),
     });
-    idEquipo = equipo.body[0].id_equipo;
+    filaEquipo = equipo.body[0];
+    idEquipo = llaveEquipo(filaEquipo).valor;
 
     // Crear orden asignada al técnico
     const orden = await rest('orden_servicio', tecnico.token, {
@@ -65,7 +67,7 @@ describeApi('API REST · Órdenes de servicio y checklist (HU4, HU5)', () => {
     const borrar = { method: 'DELETE' };
     await rest(`checklist_item?id_orden=eq.${idOrden}`, admin.token, borrar);
     await rest(`orden_servicio?id_orden=eq.${idOrden}`, admin.token, borrar);
-    await rest(`equipo?id_equipo=eq.${idEquipo}`, admin.token, borrar);
+    await rest(`equipo?${filtroEquipo(filaEquipo)}`, admin.token, borrar);
   });
 
   //#region CP-05

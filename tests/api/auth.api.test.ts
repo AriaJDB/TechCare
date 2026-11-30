@@ -38,7 +38,7 @@ describeApi('API REST · Autenticación (HU1)', () => {
   it('CP-07: un JWT inválido o vencido se rechaza con HTTP 401', async () => {
     // Arrange
     const tokenInvalido = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.firma-invalida';
-    const ruta = 'equipo?select=id_equipo&limit=1';
+    const ruta = 'equipo?select=*&limit=1';
 
     // Act
     const respuesta = await rest(ruta, tokenInvalido);
