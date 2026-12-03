@@ -14,12 +14,12 @@
 
 | Tarea del Sprint | Responsable | Estimación | Estado | Archivos / Componentes |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Calcular automáticamente la próxima fecha de mantenimiento** | Flores Argüello Gabriel | 8h | ✅ Completado | [`src/utils/mantenimiento.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/utils/mantenimiento.ts), [`src/utils/historialService.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/utils/historialService.ts) |
-| **2. Implementar Patrón Observer al cierre de orden** | Flores Argüello Gabriel | — | ✅ Completado | [`src/services/ordenServicioObserver.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/services/ordenServicioObserver.ts), [`src/services/checklistService.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/services/checklistService.ts) |
-| **3. Implementar notificaciones push / locales en pantalla de bloqueo** | Flores Argüello Gabriel | 6h | ✅ Completado | [`src/services/notificationService.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/services/notificationService.ts), [`public/sw.js`](file:///c:/Users/gbflo/Downloads/techcare/public/sw.js), [`android/app/src/main/java/com/example/app/MainActivity.java`](file:///c:/Users/gbflo/Downloads/techcare/android/app/src/main/java/com/example/app/MainActivity.java) |
-| **4. Diseñar panel principal con semáforo verde / amarillo / rojo** | Alegría Alcántara Edgar Maximiliano | 8h | ✅ Completado | [`src/components/Equipos/EquiposCatalog.tsx`](file:///c:/Users/gbflo/Downloads/techcare/src/components/Equipos/EquiposCatalog.tsx), [`src/components/Equipos/FichaTecnicaModal.tsx`](file:///c:/Users/gbflo/Downloads/techcare/src/components/Equipos/FichaTecnicaModal.tsx) |
-| **5. Migración SQL de programación, índices y notificaciones** | Flores Argüello Gabriel | — | ✅ Completado | [`supabase/migrations/20261110_01_sprint8_semaforo_notificaciones.sql`](file:///c:/Users/gbflo/Downloads/techcare/supabase/migrations/20261110_01_sprint8_semaforo_notificaciones.sql) |
-| **6. Pruebas de vencimientos y notificaciones (TC08 / TC09)** | Juárez Argüello Ariadna Sarahi | 5h | ✅ Completado | [`tests/unit/mantenimiento.test.ts`](file:///c:/Users/gbflo/Downloads/techcare/tests/unit/mantenimiento.test.ts), [`tests/unit/sprint8_semaforo_observer_notificaciones.test.ts`](file:///c:/Users/gbflo/Downloads/techcare/tests/unit/sprint8_semaforo_observer_notificaciones.test.ts) |
+| **1. Calcular automáticamente la próxima fecha de mantenimiento** | Flores Argüello Gabriel | 8h | ✅ Completado | [`src/utils/mantenimiento.ts`](../src/utils/mantenimiento.ts), [`src/utils/historialService.ts`](../src/utils/historialService.ts) |
+| **2. Implementar Patrón Observer al cierre de orden** | Flores Argüello Gabriel | — | ✅ Completado | [`src/services/ordenServicioObserver.ts`](../src/services/ordenServicioObserver.ts), [`src/services/checklistService.ts`](../src/services/checklistService.ts) |
+| **3. Implementar notificaciones push / locales en pantalla de bloqueo** | Flores Argüello Gabriel | 6h | ✅ Completado | [`src/services/notificationService.ts`](../src/services/notificationService.ts), [`public/sw.js`](../public/sw.js), [`android/app/src/main/java/com/techcare/app/MainActivity.java`](../android/app/src/main/java/com/techcare/app/MainActivity.java) |
+| **4. Diseñar panel principal con semáforo verde / amarillo / rojo** | Alegría Alcántara Edgar Maximiliano | 8h | ✅ Completado | [`src/components/Equipos/EquiposCatalog.tsx`](../src/components/Equipos/EquiposCatalog.tsx), [`src/components/Equipos/FichaTecnicaModal.tsx`](../src/components/Equipos/FichaTecnicaModal.tsx) |
+| **5. Migración SQL de programación, índices y notificaciones** | Flores Argüello Gabriel | — | ✅ Completado | [`supabase/migrations/20261110_01_sprint8_semaforo_notificaciones.sql`](../supabase/migrations/20261110_01_sprint8_semaforo_notificaciones.sql) |
+| **6. Pruebas de vencimientos y notificaciones (TC08 / TC09)** | Juárez Argüello Ariadna Sarahi | 5h | ✅ Completado | [`tests/unit/mantenimiento.test.ts`](../tests/unit/mantenimiento.test.ts), [`tests/unit/sprint8_semaforo_observer_notificaciones.test.ts`](../tests/unit/sprint8_semaforo_observer_notificaciones.test.ts) |
 
 ---
 
@@ -44,7 +44,7 @@ Cuando un equipo entra en estado **Rojo** (mantenimiento vencido), el sistema id
 
 ## 3. Aplicación del Patrón de Diseño Observer
 
-Conforme a la **Parte 4 de la Arquitectura de la Aplicación**, se implementó la clase [`OrdenServicioEventEmitter`](file:///c:/Users/gbflo/Downloads/techcare/src/services/ordenServicioObserver.ts) que actúa como *Subject/Publisher* cuando se ejecuta `cerrarOrdenServicio()`. Tres observadores independientes reaccionan al evento `ordenCerrada`:
+Conforme a la **Parte 4 de la Arquitectura de la Aplicación**, se implementó la clase [`OrdenServicioEventEmitter`](../src/services/ordenServicioObserver.ts) que actúa como *Subject/Publisher* cuando se ejecuta `cerrarOrdenServicio()`. Tres observadores independientes reaccionan al evento `ordenCerrada`:
 1. **`ProgramacionSemaforoObserver`:** Calcula `proxima_fecha_mtto` según el ciclo (3, 6 o 12 meses) y actualiza el semáforo a `verde`.
 2. **`HistorialCausaRaizObserver`:** Registra la intervención y la causa raíz en la bitácora histórica y evalúa si existen 2 o más fallas correctivas en el mismo subsistema.
 3. **`NotificacionesVencimientoObserver`:** Verifica el estado de vencimiento y dispara la notificación al ingeniero asignado en caso de estado crítico.

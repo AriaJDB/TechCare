@@ -11,10 +11,10 @@
 
 | Tarea del Sprint | Responsable | Estado | Archivos / Componentes |
 | :--- | :--- | :--- | :--- |
-| **1. Implementar inspección de puertos físicos** | Alegria Alcantara Edgar | ✅ Completado | [`PuertosModal.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/components/Checklist/PuertosModal.tsx), [`checklistService.ts`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/services/checklistService.ts) |
-| **2. Implementar registro de temperaturas pre/post servicio** | Flores Arguello Gabriel | ✅ Completado | [`TemperaturaModal.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/components/Checklist/TemperaturaModal.tsx), cálculo de delta térmico y semáforo térmico |
-| **3. Implementar diagnóstico rápido de salud SMART** | Flores Arguello Gabriel | ✅ Completado | [`SmartModal.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/components/Checklist/SmartModal.tsx), evaluación de vida útil, sectores reasignados y dictamen técnico |
-| **4. Pruebas del flujo completo del checklist y Cierre de Orden** | Juarez Arguello Ariadna | ✅ Completado | [`sprint6_checklist_completo.test.ts`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/tests/unit/sprint6_checklist_completo.test.ts), [`CierreOrdenModal.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/components/Checklist/CierreOrdenModal.tsx) |
+| **1. Implementar inspección de puertos físicos** | Alegria Alcantara Edgar | ✅ Completado | [`PuertosModal.tsx`](../src/components/Checklist/PuertosModal.tsx), [`checklistService.ts`](../src/services/checklistService.ts) |
+| **2. Implementar registro de temperaturas pre/post servicio** | Flores Arguello Gabriel | ✅ Completado | [`TemperaturaModal.tsx`](../src/components/Checklist/TemperaturaModal.tsx), cálculo de delta térmico y semáforo térmico |
+| **3. Implementar diagnóstico rápido de salud SMART** | Flores Arguello Gabriel | ✅ Completado | [`SmartModal.tsx`](../src/components/Checklist/SmartModal.tsx), evaluación de vida útil, sectores reasignados y dictamen técnico |
+| **4. Pruebas del flujo completo del checklist y Cierre de Orden** | Juarez Arguello Ariadna | ✅ Completado | [`sprint6_checklist_completo.test.ts`](../tests/unit/sprint6_checklist_completo.test.ts), [`CierreOrdenModal.tsx`](../src/components/Checklist/CierreOrdenModal.tsx) |
 
 ---
 
@@ -53,7 +53,7 @@ Con la culminación del Sprint 6, el sistema cubre el flujo completo de servicio
 ---
 
 ## 4. Migración de Base de Datos
-* Archivo: [`supabase/migrations/20261021_04_checklist_sprint6_parte2.sql`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/supabase/migrations/20261021_04_checklist_sprint6_parte2.sql)
+* Archivo: [`supabase/migrations/20261021_04_checklist_sprint6_parte2.sql`](../supabase/migrations/20261021_04_checklist_sprint6_parte2.sql)
 * Contiene:
   * Nuevas columnas `puertos_detalle`, `temperatura_detalle`, `smart_detalle` en `orden_servicio`.
   * Trigger `tg_fn_generar_checklist_completo()` para crear automáticamente las 6 tareas en cada orden nueva.

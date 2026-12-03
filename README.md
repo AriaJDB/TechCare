@@ -20,6 +20,18 @@ Aplicación móvil y web progresiva desarrollada con **React + TypeScript + Vite
    * Captura y compresión automática de hasta 3 fotografías por orden de servicio (`antes`, `proceso`, `despues`) vinculadas al historial del activo.
 6. **Módulo 6 · Programación, Semáforo de Estado, Notificaciones y Causa Raíz (HU7 / HU8 / HU9):**
    * Cálculo automático de próxima fecha de mantenimiento (3, 6 o 12 meses), semáforo visual (*Verde*, *Amarillo*, *Rojo*), aplicación del **Patrón de Diseño Observer** al cierre de órdenes, avisos automáticos de mantenimiento vencido al abrir la app (se muestran en el teléfono del último ingeniero responsable y quedan registrados en el servidor) y detección automática de **Fallas Recurrentes por Subsistema** (`>= 2` intervenciones correctivas).
+   * **API de terceros (Nager.Date):** aviso cuando la próxima fecha cae en día feriado oficial de México o fin de semana, con el día hábil sugerido (`src/services/feriadosService.ts`).
+
+---
+
+## Arquitectura
+
+Arquitectura híbrida **en capas + cliente-servidor con BaaS**, según el documento preliminar (`docs/TechCare_preliminar.pdf`):
+
+* **Presentación:** `src/components/` (pantallas y modales). No acceden a la base de datos directamente.
+* **Lógica de negocio:** `src/services/` (`equiposService`, `checklistService`, `evidenciasService`, `notificationService`, `perfilService`, `feriadosService`, `ordenServicioObserver`), `src/hooks/` y `src/utils/`.
+* **Datos:** Supabase (PostgreSQL con RLS, Auth y Storage) mediante `src/supabaseClient.ts` / `src/services/supabaseRef.ts`, y la API pública Nager.Date.
+* **Patrón Observer:** `OrdenServicioEventEmitter` publica el evento `ordenCerrada` y lo reciben los observadores de Semáforo, Historial/Causa raíz y Notificaciones.
 
 ---
 
@@ -40,10 +52,13 @@ El rol se asigna en el servidor (`app_metadata.rol` de Supabase Auth); el usuari
 
 ## Documentación por Sprint
 
+* [Sprint 6 · Checklist Interactivo, Parte 2 (HU5)](./docs/Sprint6_Documentacion.md)
 * [Sprint 7 · Bitácora Fotográfica de Evidencias (HU6)](./docs/Sprint7_Documentacion.md)
 * [Sprint 8 · Programación, Semáforo de Estado, Patrón Observer y Notificaciones (HU7 / HU8)](./docs/Sprint8_Documentacion.md)
 * [Sprint 9 · Historial de Fallas, Causa Raíz, Perfil de Ingenieros e Integración General (HU9)](./docs/Sprint9_Documentacion.md)
-* [Sprint 10 · Validación en Dispositivos, Manual de Usuario y Cierre del MVP](./docs/Sprint10_Manual_Usuario_y_Cierre.md)
+* [Sprint 10 · Validación en Dispositivos, Manual de Usuario, Reporte de Pruebas y Cierre del MVP](./docs/Sprint10_Manual_Usuario_y_Cierre.md)
+* [Modelo de base de datos](./docs/DB_TechCare.md) · [Autenticación biométrica](./docs/Biometric_Auth_TechCare.md)
+* [Revisión final de requisitos de entrega](./docs/Revision_Final_Requisitos_TechCare.docx)
 
 ---
 

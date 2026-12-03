@@ -33,7 +33,7 @@ La API **no se descarga de un servidor externo**, sino que:
 
 ## 3. ¿Cómo se implementó en TechCare?
 
-La solución está desarrollada en el módulo [`src/services/biometricAuthService.ts`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/services/biometricAuthService.ts) y se integra en la pantalla de inicio de sesión [`src/App.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/App.tsx) y en el panel de catálogo [`src/components/Equipos/EquiposCatalog.tsx`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/src/components/Equipos/EquiposCatalog.tsx).
+La solución está desarrollada en el módulo [`src/services/biometricAuthService.ts`](../src/services/biometricAuthService.ts) y se integra en la pantalla de inicio de sesión [`src/App.tsx`](../src/App.tsx) y en el panel de catálogo [`src/components/Equipos/EquiposCatalog.tsx`](../src/components/Equipos/EquiposCatalog.tsx).
 
 ### 3.1 Arquitectura del Flujo
 
@@ -117,7 +117,7 @@ const assertion = await navigator.credentials.get({
 ---
 
 ## 5. Pruebas Unitarias
-Se diseñaron pruebas automáticas bajo el estándar Jest en [`tests/unit/biometricAuth.test.ts`](file:///c:/Users/gbflo/.gemini/antigravity-ide/scratch/TechCare/tests/unit/biometricAuth.test.ts) que validan:
+Se diseñaron pruebas automáticas bajo el estándar Jest en [`tests/unit/biometricAuth.test.ts`](../tests/unit/biometricAuth.test.ts) que validan:
 * Detección de disponibilidad del sensor.
 * Enrolamiento seguro de credenciales.
 * Inicio de sesión exitoso por huella.

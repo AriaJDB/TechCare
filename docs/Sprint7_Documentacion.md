@@ -11,12 +11,12 @@
 
 | Tarea del Sprint | Responsable | Estado | Archivos / Componentes |
 | :--- | :--- | :--- | :--- |
-| **1. Servicio de almacenamiento y compresión** | Flores Argüello Gabriel | ✅ Completado | [`src/services/evidenciasService.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/services/evidenciasService.ts), validación MIME/tamaño (20 MB), compresión en canvas (>512 KB) y signed URLs |
-| **2. Componente UI de evidencias y cámara nativa** | Flores Argüello Gabriel | ✅ Completado | [`src/components/Checklist/EvidenciaFotografica.tsx`](file:///c:/Users/gbflo/Downloads/techcare/src/components/Checklist/EvidenciaFotografica.tsx), integración `@capacitor/camera`, selector de archivos y lightbox |
-| **3. Pestaña de fotos en Checklist y modo offline** | Flores Argüello Gabriel | ✅ Completado | [`src/components/Checklist/ChecklistScreen.tsx`](file:///c:/Users/gbflo/Downloads/techcare/src/components/Checklist/ChecklistScreen.tsx), pestaña dedicada `Fotos (X/3)` y banner informativo offline |
-| **4. Integración con Historial y Ficha Técnica** | Flores Argüello Gabriel | ✅ Completado | [`src/utils/historialService.ts`](file:///c:/Users/gbflo/Downloads/techcare/src/utils/historialService.ts), [`src/components/Equipos/FichaTecnicaModal.tsx`](file:///c:/Users/gbflo/Downloads/techcare/src/components/Equipos/FichaTecnicaModal.tsx) |
-| **5. Migración SQL y bucket de Supabase** | Flores Argüello Gabriel | ✅ Completado | [`supabase/migrations/20261103_01_evidencia_fotografica.sql`](file:///c:/Users/gbflo/Downloads/techcare/supabase/migrations/20261103_01_evidencia_fotografica.sql), tabla `evidencia_fotografica` y bucket `evidencias-servicio` |
-| **6. Pruebas unitarias AAA (100% aprobadas)** | Flores Argüello Gabriel | ✅ Completado | [`tests/unit/sprint7_evidencias_fotograficas.test.ts`](file:///c:/Users/gbflo/Downloads/techcare/tests/unit/sprint7_evidencias_fotograficas.test.ts) |
+| **1. Servicio de almacenamiento y compresión** | Flores Argüello Gabriel | ✅ Completado | [`src/services/evidenciasService.ts`](../src/services/evidenciasService.ts), validación MIME/tamaño (20 MB), compresión en canvas (>512 KB) y signed URLs |
+| **2. Componente UI de evidencias y cámara nativa** | Flores Argüello Gabriel | ✅ Completado | [`src/components/Checklist/EvidenciaFotografica.tsx`](../src/components/Checklist/EvidenciaFotografica.tsx), integración `@capacitor/camera`, selector de archivos y lightbox |
+| **3. Pestaña de fotos en Checklist y modo offline** | Flores Argüello Gabriel | ✅ Completado | [`src/components/Checklist/ChecklistScreen.tsx`](../src/components/Checklist/ChecklistScreen.tsx), pestaña dedicada `Fotos (X/3)` y banner informativo offline |
+| **4. Integración con Historial y Ficha Técnica** | Flores Argüello Gabriel | ✅ Completado | [`src/utils/historialService.ts`](../src/utils/historialService.ts), [`src/components/Equipos/FichaTecnicaModal.tsx`](../src/components/Equipos/FichaTecnicaModal.tsx) |
+| **5. Migración SQL y bucket de Supabase** | Flores Argüello Gabriel | ✅ Completado | [`supabase/migrations/20261103_01_evidencia_fotografica.sql`](../supabase/migrations/20261103_01_evidencia_fotografica.sql), tabla `evidencia_fotografica` y bucket `evidencias-servicio` |
+| **6. Pruebas unitarias AAA (100% aprobadas)** | Flores Argüello Gabriel | ✅ Completado | [`tests/unit/sprint7_evidencias_fotograficas.test.ts`](../tests/unit/sprint7_evidencias_fotograficas.test.ts) |
 
 ---
 
