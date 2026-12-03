@@ -2,7 +2,7 @@
 
 **Proyecto:** TechCare — Sistema Móvil de Gestión de Mantenimiento Preventivo y Trazabilidad Técnica  
 **Sprint:** 10 (Semana 10 — Cierre del Proyecto)  
-**Versión entregada:** TechCare v1.1 (APK Android `TechCare_v1.1_Sprint10.apk`, versionCode 2)  
+**Versión entregada:** TechCare v1.2 (APK Android `TechCare_v1.2_Sprint10.apk`, versionCode 3)  
 **Equipo de Desarrollo:**
 * **Juárez Argüello Ariadna Sarahi** — Product Owner
 * **López Álvarez Cinthia Jimena** — Scrum Master
@@ -186,7 +186,7 @@ npm run lint
 
 ## 6. Entregable de Instalación
 
-* **Archivo:** `entrega/TechCare_v1.1_Sprint10.apk` (Android, compilación de depuración instalable, ~11 MB).
+* **Archivo:** `entrega/TechCare_v1.2_Sprint10.apk` (Android, compilación de depuración instalable, ~11 MB).
 * **Instalación:** copiar el APK al teléfono, permitir la instalación de aplicaciones de origen desconocido y abrir el archivo.
 * **Permisos que solicita:** cámara (escáner QR y evidencia fotográfica), notificaciones, biometría (huella dactilar) e internet (Supabase y API de feriados). En Android 10 o superior, las etiquetas QR se guardan en la galería sin pedir permiso de almacenamiento.
 * **Generar de nuevo el APK:** `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
