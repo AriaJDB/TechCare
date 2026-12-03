@@ -4,6 +4,7 @@ import { TAREAS_INFO } from '../../services/checklistService';
 import { calcularProximaFecha, fechaCalendarioLocal, type CicloMeses } from '../../utils/mantenimiento';
 import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../services/perfilService';
 import { mensajeDeError } from '../../utils/errores';
+import AvisoFeriado from '../Comun/AvisoFeriado';
 import { styles } from './CierreOrdenModal.styles';
 
 interface CierreOrdenModalProps {
@@ -182,6 +183,8 @@ export const CierreOrdenModal: React.FC<CierreOrdenModalProps> = ({
                   </button>
                 ))}
               </div>
+              {/* API de terceros (Nager.Date): avisa si la próxima fecha cae en día inhábil */}
+              <AvisoFeriado fecha={proximaCalculada} />
             </div>
 
             <div style={styles.row}>

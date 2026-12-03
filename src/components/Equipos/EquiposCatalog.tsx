@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../supabaseClient';
 import QRCode from 'react-qr-code';
+import { eliminarEquipo, listarEquipos } from '../../services/equiposService';
 import RegisterEquipmentScreen from './RegisterEquipmentScreen';
 import QRScannerScreen from './QRScannerScreen';
 import FichaTecnicaModal from './FichaTecnicaModal';
@@ -131,10 +131,7 @@ export default function EquiposCatalog({
 
   const fetchEquipos = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('equipo')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const { data, error } = await listarEquipos();
 
     if (!error && data) {
       setEquipos(data);
@@ -172,8 +169,7 @@ export default function EquiposCatalog({
   const confirmarEliminacion = async () => {
     if (!equipoPorEliminar) return;
     setEliminando(true);
-    const { columna, valor } = llaveEquipo(equipoPorEliminar);
-    const { error } = await supabase.from('equipo').delete().eq(columna, valor);
+    const { error } = await eliminarEquipo(equipoPorEliminar);
     setEliminando(false);
     setEquipoPorEliminar(null);
     if (error) {

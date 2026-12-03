@@ -1,10 +1,14 @@
 import { useState, useRef, type FormEvent } from "react";
 import "./RegisterEquipmentScreen.css";
-import { supabase } from '../../supabaseClient';
 import QRCode from "react-qr-code";
 import { descargarEtiquetaQR, imprimirEtiquetaQR, MENSAJE_VENTANA_BLOQUEADA } from '../../utils/qrExporter';
 import { mensajeErrorSupabase } from '../../utils/errores';
-import { llaveEquipo } from '../../utils/equipo';
+import {
+  actualizarEquipo,
+  generarCodigoQr,
+  registrarEquipo,
+  validarDatosEquipo,
+} from '../../services/equiposService';
 
 export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equipoAEditar, onCancelEdit }: { session?: any, onEquipoAgregado?: () => void, equipoAEditar?: any, onCancelEdit?: () => void }) {
   const [error, setError] = useState("");
@@ -22,27 +26,20 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
     const ram = (form.elements.namedItem("ram") as HTMLInputElement).value.trim();
     const almacenamiento = (form.elements.namedItem("almacenamiento") as HTMLInputElement).value.trim();
 
-    if (!tipo || !serie || !procesador || !ram || !almacenamiento) {
-      setError("Completa todos los campos obligatorios.");
+    const datos = { tipo, serie, procesador, ram, almacenamiento };
+    const errorValidacion = validarDatosEquipo(datos);
+    if (errorValidacion) {
+      setError(errorValidacion);
       return;
     }
-    
+
     setLoading(true);
     setError("");
-    const qrCodeValue = `TECHCARE-${serie}-${Date.now()}`;
+    const qrCodeValue = generarCodigoQr(serie);
 
     // Si hay un equipo para editar, actualizamos en vez de insertar
     if (equipoAEditar) {
-      const { error: updateError } = await supabase
-        .from('equipo')
-        .update({
-          tipo_dispositivo: tipo.toLowerCase(),
-          numero_serie: serie,
-          procesador,
-          ram,
-          almacenamiento
-        })
-        .eq(llaveEquipo(equipoAEditar).columna, llaveEquipo(equipoAEditar).valor);
+      const { error: updateError } = await actualizarEquipo(equipoAEditar, datos);
 
       if (updateError) {
         setError(mensajeErrorSupabase(updateError, 'actualizar equipos'));
@@ -56,19 +53,7 @@ export default function RegisterEquipmentScreen({ session, onEquipoAgregado, equ
 
     // Insertar nuevo en Supabase
     if (session?.user?.id) {
-      const { error: dbError } = await supabase
-        .from('equipo')
-        .insert([
-          {
-            tipo_dispositivo: tipo.toLowerCase(),
-            numero_serie: serie,
-            procesador,
-            ram,
-            almacenamiento,
-            codigo_qr: qrCodeValue,
-            id_usuario_registro: session.user.id
-          }
-        ]);
+      const { error: dbError } = await registrarEquipo(datos, session.user.id, qrCodeValue);
 
       if (dbError) {
         setError(mensajeErrorSupabase(dbError, 'registrar equipos'));

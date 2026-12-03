@@ -19,6 +19,7 @@ import { obtenerDirectorioIngenieros, obtenerPerfilUsuario } from '../../service
 import ChecklistScreen from '../Checklist/ChecklistScreen';
 import { styles } from './FichaTecnicaModal.styles';
 import { mensajeDeError } from '../../utils/errores';
+import AvisoFeriado from '../Comun/AvisoFeriado';
 
 interface FichaTecnicaProps {
   equipo: any;
@@ -415,6 +416,7 @@ export default function FichaTecnicaModal({
                 <div style={styles.specItem}>
                   <span style={styles.specLabel}>Próximo Mant. ({resumenSemaforo.cicloMeses}m)</span>
                   <span style={styles.specValue}>{fechaProximoMantenimiento}</span>
+                  <AvisoFeriado fecha={fechaProximoMantenimiento} compacto />
                 </div>
                 <div style={styles.specItem}>
                   <span style={styles.specLabel}>Último Ingeniero</span>
