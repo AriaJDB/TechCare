@@ -2,23 +2,50 @@
 // Si el repositorio ya tiene estas funciones, conserva las firmas y ajusta
 // únicamente la ruta de importación en tests/unit/mantenimiento.test.ts.
 
+import { registrarFallo } from './errores';
+
 export type CicloMeses = 3 | 6 | 12;
 export type EstadoSemaforo = 'verde' | 'amarillo' | 'rojo';
 
 export const DIAS_ALERTA_AMARILLO = 15;
+
+function partesEnZonaHoraria(d: Date, timeZone: string): [number, number, number] | null {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(d);
+    const obtener = (tipo: Intl.DateTimeFormatPartTypes) =>
+      Number(partes.find((p) => p.type === tipo)?.value);
+    return [obtener('year'), obtener('month') - 1, obtener('day')];
+  } catch (err) {
+    registrarFallo('mantenimiento.partesEnZonaHoraria', err);
+    return null;
+  }
+}
 
 /**
  * Fecha de calendario LOCAL del dispositivo, representada a medianoche UTC (igual que el
  * resto de fechas sin hora de la app). Evita que un servicio cerrado de noche en México
  * (UTC-6) quede registrado con la fecha del día siguiente.
  */
-export function fechaCalendarioLocal(d: Date = new Date()): Date {
+export function fechaCalendarioLocal(d: Date = new Date(), timeZone?: string): Date {
+  // En Node/Jest, cambiar process.env.TZ en tiempo de ejecución no actualiza Date.getDate();
+  // Intl.DateTimeFormat sí respeta la zona indicada en `timeZone` o `process.env.TZ`.
+  const proceso = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  const tz = timeZone ?? proceso?.env?.TZ;
+  const partes = tz && tz !== 'undefined' ? partesEnZonaHoraria(d, tz) : null;
+  if (partes) {
+    return new Date(Date.UTC(partes[0], partes[1], partes[2]));
+  }
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
 
 /** 'YYYY-MM-DD' de la fecha local del dispositivo (o del instante indicado). */
-export function fechaLocalISO(d: Date = new Date()): string {
-  return fechaCalendarioLocal(d).toISOString().substring(0, 10);
+export function fechaLocalISO(d: Date = new Date(), timeZone?: string): string {
+  return fechaCalendarioLocal(d, timeZone).toISOString().substring(0, 10);
 }
 const MS_POR_DIA = 86_400_000;
 

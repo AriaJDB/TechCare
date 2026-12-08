@@ -74,7 +74,8 @@ describe('M1 · Una sola orden abierta por equipo', () => {
 describe('M2 · Fechas en la zona horaria local', () => {
   const tzOriginal = process.env.TZ;
   afterEach(() => {
-    process.env.TZ = tzOriginal;
+    if (tzOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = tzOriginal;
   });
 
   it('un cierre a las 21:30 en México conserva la fecha de ese día', () => {
@@ -89,6 +90,11 @@ describe('M2 · Fechas en la zona horaria local', () => {
     process.env.TZ = 'America/Mexico_City';
     const proxima = calcularProximaFecha(fechaCalendarioLocal(new Date('2026-12-01T04:00:00Z')), 6);
     expect(proxima.toISOString().substring(0, 10)).toBe('2027-05-30');
+  });
+
+  it('si la zona horaria indicada no es válida, usa el reloj del dispositivo sin fallar', () => {
+    const instante = new Date('2026-11-30T15:00:00Z');
+    expect(fechaLocalISO(instante, 'Zona/Invalida')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
 
