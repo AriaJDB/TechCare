@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useChecklist } from '../../hooks/useChecklist';
 import { ProgressBar } from './ProgressBar';
 import { ChecklistItemRow } from './ChecklistItemRow';
@@ -66,11 +66,32 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
   >(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [evidencias, setEvidencias] = useState<EvidenciaItem[]>([]);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevCompletoRef = useRef<boolean | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3200);
   };
+
+  useEffect(() => {
+    if (loading || items.length === 0) return;
+    if (prevCompletoRef.current === null) {
+      prevCompletoRef.current = isChecklistCompleto;
+      return;
+    }
+    if (!prevCompletoRef.current && isChecklistCompleto) {
+      showToast('¡Felicidades! Checklist completado al 100%.');
+    }
+    prevCompletoRef.current = isChecklistCompleto;
+  }, [isChecklistCompleto, loading, items.length]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const handleGuardarAvance = async () => {
     await guardarAvance();
@@ -104,7 +125,12 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
         </button>
         <div style={styles.headerInfo}>
           <h2 style={styles.headerTitle}>Checklist de Servicio</h2>
-          <span style={styles.orderBadge}>
+          <span
+            style={{
+              ...styles.orderBadge,
+              ...(isChecklistCompleto ? styles.orderBadgeComplete : {}),
+            }}
+          >
             {isChecklistCompleto ? '100% Completo' : `${progreso.porcentaje}%`}
           </span>
         </div>
@@ -272,16 +298,7 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
         </div>
       )}
 
-      {/* Bitácora de Evidencias Fotográficas (visible en tab 'todas' o 'fotos') */}
-      {(activeTab === 'todas' || activeTab === 'fotos') && (
-        <EvidenciaFotografica
-          idOrden={idOrden}
-          idEquipo={equipo.id}
-          onEvidenciasChange={(evs) => setEvidencias(evs)}
-        />
-      )}
-
-      {/* Banners de finalización */}
+      {/* Banners de finalización inmediatamente después de las tareas (visibles sin bajar hasta el final) */}
       {parte1Completa && !isChecklistCompleto && (
         <div style={styles.completionBanner}>
           <span style={{ fontSize: '20px' }}>⚡</span>
@@ -295,23 +312,26 @@ export const ChecklistScreen: React.FC<ChecklistScreenProps> = ({
       )}
 
       {isChecklistCompleto && (
-        <div
-          style={{
-            ...styles.completionBanner,
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.15)',
-          }}
-        >
-          <span style={{ fontSize: '20px' }}>🏆</span>
+        <div role="status" style={styles.completionBannerSuccess}>
+          <div style={styles.completionIconBadge}>🏆</div>
           <div>
-            <strong style={{ ...styles.completionTitle, color: '#a7f3d0' }}>
-              ¡Checklist 100% Completado!
+            <strong style={styles.completionTitleSuccess}>
+              ¡Felicidades! Checklist 100% Completado
             </strong>
-            <p style={{ ...styles.completionText, color: '#d1fae5' }}>
-              Todas las 6 tareas obligatorias están verificadas. Ya puedes cerrar la orden de servicio.
+            <p style={styles.completionTextSuccess}>
+              Todas las {progreso.total} tareas obligatorias están verificadas. Ya puedes concluir y cerrar la orden de servicio.
             </p>
           </div>
         </div>
+      )}
+
+      {/* Bitácora de Evidencias Fotográficas (visible en tab 'todas' o 'fotos') */}
+      {(activeTab === 'todas' || activeTab === 'fotos') && (
+        <EvidenciaFotografica
+          idOrden={idOrden}
+          idEquipo={equipo.id}
+          onEvidenciasChange={(evs) => setEvidencias(evs)}
+        />
       )}
 
       {/* Botonera de Acción */}

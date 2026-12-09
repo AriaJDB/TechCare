@@ -101,7 +101,14 @@ export const ChecklistItemRow: React.FC<ChecklistItemRowProps> = ({
           {item.obligatorio && <span style={styles.obligatorioBadge}>Obligatorio</span>}
         </div>
 
-        <p style={styles.description}>{info.descripcion}</p>
+        <p
+          style={{
+            ...styles.description,
+            ...(item.completado ? styles.descriptionCompleted : {}),
+          }}
+        >
+          {info.descripcion}
+        </p>
 
         {/* Resumen de telemetría si existe */}
         {detailsSummary && (
@@ -151,23 +158,26 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'flex-start',
     gap: '12px',
-    padding: '12px 14px',
+    padding: '14px 15px',
     minHeight: '64px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: '12px',
-    marginBottom: '12px',
-    transition: 'all 0.2s ease',
+    background: 'linear-gradient(145deg, #ffffff 0%, #f1f5ff 100%)',
+    border: '1.5px solid rgba(255, 255, 255, 0.95)',
+    borderRadius: '20px',
+    marginBottom: '4px',
+    transition: 'all 0.22s ease',
     userSelect: 'none',
-    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.08)',
+    boxShadow:
+      '6px 6px 16px rgba(148, 166, 212, 0.32), -4px -4px 12px rgba(255, 255, 255, 0.9), inset 0 2px 3px rgba(255, 255, 255, 0.95)',
   },
   containerCompleted: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderColor: '#059669',
+    background: 'linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%)',
+    border: '1.5px solid #86efac',
+    boxShadow:
+      '6px 6px 16px rgba(16, 185, 129, 0.16), -4px -4px 12px rgba(255, 255, 255, 0.92), inset 0 2px 3px rgba(255, 255, 255, 0.95)',
   },
   containerError: {
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderColor: '#ef4444',
+    background: 'linear-gradient(145deg, #fff1f2 0%, #ffe4e6 100%)',
+    border: '1.5px solid #fda4af',
   },
   touchTarget: {
     display: 'flex',
@@ -179,23 +189,27 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: '2px',
   },
   checkboxBase: {
-    width: '24px',
-    height: '24px',
-    borderRadius: '7px',
-    border: '2px solid #64748b',
-    backgroundColor: '#0f172a',
+    width: '26px',
+    height: '26px',
+    borderRadius: '9px',
+    border: '2px solid #93b4f8',
+    background: '#e7eefc',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     transition: 'all 0.2s ease',
+    boxShadow:
+      'inset 2px 2px 5px rgba(148, 166, 212, 0.45), inset -2px -2px 4px rgba(255, 255, 255, 0.9)',
   },
   checkboxChecked: {
-    backgroundColor: '#10b981',
-    borderColor: '#10b981',
+    background: 'linear-gradient(145deg, #34d399 0%, #059669 100%)',
+    borderColor: '#059669',
+    boxShadow: '0 4px 10px rgba(16, 185, 129, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.45)',
   },
   checkboxError: {
-    borderColor: '#ef4444',
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    borderColor: '#e11d48',
+    background: '#ffe4e6',
+    boxShadow: 'none',
   },
   checkIcon: {
     color: '#ffffff',
@@ -203,14 +217,14 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 'bold',
   },
   errorIcon: {
-    color: '#ef4444',
+    color: '#be123c',
     fontSize: '14px',
     fontWeight: 'bold',
   },
   spinner: {
     width: '12px',
     height: '12px',
-    border: '2px solid #ffffff',
+    border: '2px solid #2563eb',
     borderTopColor: 'transparent',
     borderRadius: '50%',
     animation: 'spin 0.6s linear infinite',
@@ -219,7 +233,7 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px',
+    gap: '5px',
   },
   titleRow: {
     display: 'flex',
@@ -232,39 +246,42 @@ const styles: Record<string, React.CSSProperties> = {
   },
   title: {
     fontSize: '14px',
-    fontWeight: 600,
-    color: '#f1f5f9',
+    fontWeight: 700,
+    color: '#172554',
     cursor: 'pointer',
   },
   titleCompleted: {
-    color: '#a7f3d0',
-    textDecoration: 'line-through',
-    textDecorationColor: '#10b981',
+    color: '#065f46',
+    fontWeight: 800,
   },
   obligatorioBadge: {
     fontSize: '10px',
-    fontWeight: 700,
-    color: '#f59e0b',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    padding: '2px 6px',
-    borderRadius: '4px',
+    fontWeight: 800,
+    color: '#b45309',
+    backgroundColor: '#fef3c7',
+    border: '1px solid #fde68a',
+    padding: '2px 8px',
+    borderRadius: '8px',
     textTransform: 'uppercase',
   },
   description: {
     margin: 0,
     fontSize: '12px',
-    color: '#94a3b8',
-    lineHeight: '1.4',
+    color: '#475569',
+    lineHeight: '1.45',
+  },
+  descriptionCompleted: {
+    color: '#1e3a2f',
   },
   telemetryTag: {
     margin: '4px 0',
-    padding: '4px 8px',
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderRadius: '6px',
-    border: '1px solid rgba(56, 189, 248, 0.3)',
-    color: '#7dd3fc',
-    fontSize: '11px',
-    fontWeight: 500,
+    padding: '6px 10px',
+    backgroundColor: '#eff6ff',
+    borderRadius: '10px',
+    border: '1px solid #bfdbfe',
+    color: '#1e40af',
+    fontSize: '11.5px',
+    fontWeight: 700,
   },
   footerRow: {
     display: 'flex',
@@ -272,36 +289,42 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'space-between',
     marginTop: '6px',
     flexWrap: 'wrap',
-    gap: '6px',
+    gap: '8px',
   },
   statusGuardando: {
     fontSize: '11px',
-    color: '#fbbf24',
+    color: '#b45309',
+    fontWeight: 600,
     fontStyle: 'italic',
   },
   statusError: {
     fontSize: '11px',
-    color: '#fca5a5',
-    fontWeight: 500,
+    color: '#be123c',
+    fontWeight: 700,
   },
   statusCompletada: {
     fontSize: '11px',
-    color: '#34d399',
-    fontWeight: 500,
+    color: '#047857',
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    padding: '3px 9px',
+    borderRadius: '999px',
+    fontWeight: 700,
   },
   statusPendiente: {
     fontSize: '11px',
     color: '#64748b',
+    fontWeight: 600,
   },
   detailsBtn: {
-    backgroundColor: '#0f172a',
-    color: '#38bdf8',
-    border: '1px solid #334155',
-    borderRadius: '6px',
-    padding: '4px 10px',
-    fontSize: '11px',
-    fontWeight: 600,
+    background: 'linear-gradient(145deg, #ffffff 0%, #e0ecff 100%)',
+    color: '#1d4ed8',
+    border: '1px solid #bfdbfe',
+    borderRadius: '10px',
+    padding: '6px 12px',
+    fontSize: '11.5px',
+    fontWeight: 800,
     cursor: 'pointer',
+    boxShadow: '3px 3px 8px rgba(148, 166, 212, 0.3), inset 0 1px 2px #ffffff',
   },
 };
 

@@ -54,6 +54,11 @@ export const styles: Record<string, CSSProperties> = {
     padding: '4px 10px',
     borderRadius: '12px',
   },
+  orderBadgeComplete: {
+    background: '#dcfce7',
+    color: '#065f46',
+    border: '1px solid #86efac',
+  },
   equipmentCard: {
     display: 'flex',
     alignItems: 'center',
@@ -223,6 +228,30 @@ export const styles: Record<string, CSSProperties> = {
     marginBottom: '16px',
     boxShadow: '6px 6px 16px rgba(147, 197, 253, 0.35)',
   },
+  completionBannerSuccess: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    padding: '15px 16px',
+    borderRadius: '20px',
+    background: 'linear-gradient(145deg, #ecfdf5 0%, #bbf7d0 100%)',
+    border: '1.5px solid #34d399',
+    marginBottom: '16px',
+    boxShadow:
+      '6px 8px 18px rgba(16, 185, 129, 0.22), -4px -4px 12px rgba(255, 255, 255, 0.9), inset 0 2px 3px rgba(255, 255, 255, 0.9)',
+  },
+  completionIconBadge: {
+    width: '40px',
+    height: '40px',
+    borderRadius: '14px',
+    background: 'linear-gradient(145deg, #34d399 0%, #10b981 100%)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '20px',
+    flexShrink: 0,
+    boxShadow: '0 4px 10px rgba(16, 185, 129, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.5)',
+  },
   completionTitle: {
     display: 'block',
     fontSize: '13px',
@@ -233,6 +262,19 @@ export const styles: Record<string, CSSProperties> = {
     margin: '2px 0 0 0',
     fontSize: '11.5px',
     color: '#1e3a8a',
+  },
+  completionTitleSuccess: {
+    display: 'block',
+    fontSize: '14px',
+    fontWeight: 800,
+    color: '#065f46',
+  },
+  completionTextSuccess: {
+    margin: '3px 0 0 0',
+    fontSize: '12px',
+    color: '#047857',
+    fontWeight: 600,
+    lineHeight: '1.4',
   },
   actionBar: {
     display: 'flex',
