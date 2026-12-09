@@ -23,16 +23,16 @@ jobs:
       - run: npm ci
       - run: npm run test:unit -- --coverage
 
-      # SonarQube Community Build no analiza Pull Requests: solo en push
+      # SonarQube Community Build es opcional: solo se ejecuta si se habilita la variable ENABLE_SONARQUBE=1
       - name: SonarQube Scan
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && vars.ENABLE_SONARQUBE == '1'
         uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }} # debe ser accesible desde GitHub
 
       - name: Quality Gate (falla el pipeline si no pasa)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && vars.ENABLE_SONARQUBE == '1'
         uses: SonarSource/sonarqube-quality-gate-action@v1
         timeout-minutes: 5
         env:

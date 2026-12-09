@@ -138,7 +138,7 @@ El proyecto sigue la estrategia definida en [`docs/TechCare_preliminar.pdf`](./T
 
 El repositorio cuenta con flujo automatizado ejecutado en cada `push` y `pull_request` sobre `develop` y `main`:
 
-1. **`unitarias-sonarqube`:** Ejecuta `npm ci` en Node.js 20, corre `npm run test:unit -- --coverage` generando reporte `coverage/lcov.info`, y en eventos `push` ejecuta `SonarSource/sonarqube-scan-action@v8` y `SonarSource/sonarqube-quality-gate-action@v1` (el pipeline falla si el *Quality Gate* no aprueba).
+1. **`unitarias-sonarqube`:** Ejecuta `npm ci` en Node.js 20 y corre `npm run test:unit -- --coverage` generando el reporte `coverage/lcov.info`. De manera opcional, cuando la variable de repositorio `ENABLE_SONARQUBE` está configurada en `'1'`, en eventos `push` ejecuta además `SonarSource/sonarqube-scan-action@v8` y `SonarSource/sonarqube-quality-gate-action@v1` contra el servidor SonarQube definido en `SONAR_HOST_URL`.
 2. **`integracion-api`:** En eventos `push` (tras aprobar las unitarias), ejecuta `npm run test:api` contra Supabase staging usando los secretos `SUPABASE_URL_STAGING`, `SUPABASE_ANON_KEY_STAGING`, `TEST_ADMIN_*`, `TEST_TECNICO_*` y la variable `TEST_SEGURIDAD_MIGRACIONES`.
 3. **`notificar-falla`:** Si cualquier job falla (`failure()`), envía notificación automática al canal de Discord configurado mediante `DISCORD_WEBHOOK_URL`.
 
